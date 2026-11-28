@@ -135,6 +135,7 @@
      (p.sal>0?'<div class="tsRow"><span>'+E(isDay?T("മാസശമ്പളം (ഈ ദിവസത്തെ പങ്ക്)","Monthly salary (share of the day)"):T("മാസശമ്പളം","Monthly salary"))+'</span><b>'+money(p.sal)+'</b></div>':'')+
      (p.own>0?'<div class="tsRow"><span>'+E(p.m==="pf"?T("ഇദ്ദേഹം വിറ്റതിലെ ലാഭം (GST ഒഴികെ)","Profit on what this person sold (without GST)"):T("ഇദ്ദേഹം വിറ്റത് (GST ഒഴികെ)","Sold by this person (without GST)"))+'</span><b>'+money(p.own)+'</b></div>':'')+
      (p.pc>0?'<div class="tsRow"><span>'+E(T("വിൽപ്പനയിൽ നിന്ന് (100 രൂപയ്ക്ക് "+p.pc+(p.m==="pf"?(p.b==="own"?", ഇദ്ദേഹം വിറ്റതിലെ ലാഭത്തിന്":", ഷോപ്പിന്റെ ആകെ ലാഭത്തിന്"):(p.b==="own"?", ഇദ്ദേഹം വിറ്റതിന്":", ഷോപ്പിന്റെ ആകെ വിൽപ്പനയ്ക്ക്"))+", GST ഒഴികെ)","Commission ("+p.pc+" per 100 of "+(p.m==="pf"?(p.b==="own"?"the profit on what this person sold":"all the shop's profit"):(p.b==="own"?"what this person sold":"all the shop's sales"))+", without GST)"))+'</span><b>'+money(p.pct)+'</b></div>':'')+
+     (p.cdays>0?'<div class="tsM">🧮 '+E(isDay?T("ഇന്നത്തേത് കടയിൽ എണ്ണിയ പണത്തിന്റെ കണക്കിൽ കൊടുത്തു: "+money(p.camt),"Today's was paid on the counted cash: "+money(p.camt)):T(p.cdays+" ദിവസം കടയിൽ എണ്ണിയ പണത്തിന്റെ കണക്കിൽ കൊടുത്തു: "+money(p.camt)+" (ആ ദിവസങ്ങൾ വീണ്ടും കണക്കാക്കില്ല)",p.cdays+" day(s) paid on the counted cash: "+money(p.camt)+" (those days are not worked out again)"))+'</div>':'')+
      '<div class="tsRow"><span>'+E(isDay?T("ഇന്നത്തെ കൂലി","Wage for the day"):T("ഈ മാസത്തെ കൂലി","Wage for the month"))+'</span><b>'+money(p.due)+'</b></div>'+
      (p.paid?'<div class="tsRow"><span>'+E(T("കൊടുത്തത്","Paid"))+'</span><b>'+money(p.paid)+'</b></div>':'')+
      '<button class="tsBtn" onclick="tsRpWage('+p.left+',\''+String(p.id).replace(/[^\w-]/g,"")+'\')">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+(p.left>0?' · '+money(p.left):'')+'</button></div>';
@@ -173,16 +174,45 @@
  window.tsRpMode=function(m){ V.rep.mode=m; UI.render(); };
  window.tsRpD=function(n){ var r=V.rep, d=H.addDays(r.d,n); if(d>H.today()) return; r.d=d; UI.render(); };
  window.tsRpM=function(n){ var r=V.rep, m=addMonth(r.m,n); if(m>H.today().slice(0,7)) return; r.m=m; UI.render(); };
- var WG={sid:"",n:""};
- window.tsRpWage=function(left,sid){
-  var who=""; try{ SH.staff().forEach(function(p){ if(p.id===sid) who=p.n; }); }catch(e){}
-  WG={sid:sid||"",n:who};
-  UI.sheet('<h3 style="margin:0">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+(who?' · '+E(who):'')+'</h3><label>'+E(T("തുക","Amount"))+'</label><input id="wgA" type="number" inputmode="decimal" value="'+(left>0?left:"")+'">'+
+ /* Wage paid. "On the counted cash" (owner 2026-11-28): many shops give the share-of-sales wage on the cash counted in the drawer, which is a little
+    more or less than the book; with the switch on, the amount (worked out from the counted cash, can be changed) is saved with st:1 and IS that person's
+    share for the day (tc-shop.js report) - the month then shows nothing "still to pay" for that day. Only for a share of the WHOLE shop's sales
+    (not "what this person sold", not "profit"), only on a day's account. The switch is remembered per person on this phone. */
+ var WG={sid:"",n:"",pc:0,sal:0,on:false,can:false,left:0,cc:""};
+ function wgKey(){ return "tc_wgcc_"+(WG.sid||"w"); }
+ function wgSheet(amt){
+  UI.sheet('<h3 style="margin:0">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+(WG.n?' · '+E(WG.n):'')+'</h3>'+
+   (WG.can?'<div style="margin-top:8px"><span class="tsChip'+(WG.on?" on":"")+'" onclick="tsRpWgOn()">🧮 '+E(T("കടയിൽ എണ്ണിയ പണത്തിന്റെ കണക്കിൽ","On the cash counted in the shop"))+'</span></div>'+
+    (WG.on?'<label>'+E(T("കടയിൽ എണ്ണിയ പണം (₹)","Cash counted in the shop (₹)"))+'</label><input id="wgC" type="number" inputmode="decimal" value="'+E(WG.cc)+'" oninput="tsRpWgC(this.value)" style="font-size:24px">'+
+     '<div class="tsM" id="wgCH" style="margin-top:4px">'+E(T("100 രൂപയ്ക്ക് "+WG.pc+" വീതം.","Rs. "+WG.pc+" per full Rs. 100."))+(WG.sal>0?' '+E(T("മാസശമ്പളം ഇതിൽ ഇല്ല.","The monthly salary is not in this.")):'')+'</div>'+
+     '<div class="tsM">'+E(T("ഈ തുക ആ ദിവസത്തെ മുഴുവൻ കൂലിയായി എടുക്കും - ആപ്പിലെ വിൽപ്പനയുമായുള്ള വ്യത്യാസം ബാക്കിയായി കാണിക്കില്ല.","This amount is taken as the whole share for the day - the difference from the sales in the app is not shown as due."))+'</div>':''):'')+
+   '<label>'+E(T("തുക","Amount"))+'</label><input id="wgA" type="number" inputmode="decimal" value="'+E(amt)+'">'+
    '<button class="tsBtn" onclick="tsRpWageSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save"))+'</button><button class="tsBtn g" onclick="tsCloseSheet()">'+E(T("റദ്ദാക്കുക","Cancel"))+'</button>');
+  var f=$(WG.on?"wgC":"wgA"); if(f) f.focus();
+ }
+ window.tsRpWage=function(left,sid){
+  var pp=null; try{ SH.staff().forEach(function(p){ if(p.id===sid) pp=p; }); }catch(e){}
+  var can=!!pp&&+pp.pc>0&&pp.b!=="own"&&pp.m!=="pf"&&V.rep.mode==="day", on=false;
+  WG={sid:sid||"",n:pp?pp.n:"",pc:pp?+pp.pc||0:0,sal:pp?+pp.sal||0:0,can:can,on:false,left:left,cc:""};
+  try{ on=can&&localStorage.getItem(wgKey())==="1"; }catch(e){}
+  WG.on=on;
+  wgSheet(on?"":(left>0?left:""));
+ };
+ window.tsRpWgOn=function(){
+  WG.on=!WG.on; try{ localStorage.setItem(wgKey(),WG.on?"1":"0"); }catch(e){}
+  var a=$("wgA"), cur=a?a.value:"";
+  wgSheet(WG.on?(WG.cc?Math.floor((+WG.cc||0)/100)*WG.pc:""):(WG.left>0?WG.left:cur));
+ };
+ window.tsRpWgC=function(v){
+  WG.cc=v; var c=Math.max(0,parseFloat(v)||0), a=$("wgA"), h=$("wgCH"), w=Math.floor(c/100)*WG.pc;
+  if(a) a.value=c>0?w:"";
+  if(h) h.textContent=c>0?T(money(c)+" → "+Math.floor(c/100)+" × "+WG.pc+" = "+money(w),money(c)+" → "+Math.floor(c/100)+" × "+WG.pc+" = "+money(w)):T("100 രൂപയ്ക്ക് "+WG.pc+" വീതം.","Rs. "+WG.pc+" per full Rs. 100.");
  };
  window.tsRpWageSave=function(){
   var a=num("wgA"); if(!(a>0)) return;
-  SH.add("e",Object.assign({c:"Wage",a:a,t:WG.n||T("കൂലി","Wage")},WG.sid?{w:WG.sid}:{}),V.rep.mode==="day"?V.rep.d:(V.rep.m===H.today().slice(0,7)?H.today():monthEnd(V.rep.m))); UI.render(); say(T("സേവ് ചെയ്തു","Saved"));
+  var x=Object.assign({c:"Wage",a:a,t:WG.n||T("കൂലി","Wage")},WG.sid?{w:WG.sid}:{});
+  if(WG.can&&WG.on&&WG.sid){ x.st=1; var c=parseFloat(WG.cc); if(c>0) x.cc=Math.round(c*100)/100; }
+  SH.add("e",x,V.rep.mode==="day"?V.rep.d:(V.rep.m===H.today().slice(0,7)?H.today():monthEnd(V.rep.m))); UI.render(); say(T("സേവ് ചെയ്തു","Saved"));
  };
 
  /* ================= EXCEL ================= */
@@ -206,10 +236,10 @@
    rows.push([c(UI.dmy(r.d)),c(p?p.n:"?"),c(q),m(pr),m(q*pr),c(UI.pmTxt(r.x,true)),m(av),m(q*pr-q*av),c(r.x.cn||""),c(r.x.cm||""),c(r.x.no||""),c(UI.sellerName(r.x))]); });
   out.push({name:"Sales",rows:rows,widths:[12,34,8,10,12,22,11,11,18,14,24,16],freeze:"A2",filter:"A1:L"+rows.length});
   /* purchases */
-  rows=[hdr(["Date","Supplier","Bill no.","Item","Qty (units)","Rate / unit","Transport share","Landing / unit","Total"])];
-  M.live.filter(function(r){ return r.k==="b"; }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; }).forEach(function(r){ var p=P[r.x.p], q=+r.x.q||0, rt=+r.x.rt||0, tr=+r.x.tr||0;
-   rows.push([c(UI.dmy(r.d)),c(r.x.su||""),c(r.x.bn||""),c(p?p.n:"?"),c(q),m(rt),m(tr),m(q>0?(q*rt+tr)/q:0),m(q*rt+tr)]); });
-  out.push({name:"Purchases",rows:rows,widths:[12,24,10,34,10,11,11,12,12],freeze:"A2",filter:"A1:I"+rows.length});
+  rows=[hdr(["Date","Supplier","Bill no.","Item","Qty (units)","Rate / unit","Transport share","Discount share","Landing / unit","Total"])];
+  M.live.filter(function(r){ return r.k==="b"; }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; }).forEach(function(r){ var p=P[r.x.p], q=+r.x.q||0, rt=+r.x.rt||0, tr=+r.x.tr||0, ds=+r.x.ds||0;
+   rows.push([c(UI.dmy(r.d)),c(r.x.su||""),c(r.x.bn||""),c(p?p.n:"?"),c(q),m(rt),m(tr),m(ds),m(q>0?(q*rt+tr-ds)/q:0),m(q*rt+tr-ds)]); });
+  out.push({name:"Purchases",rows:rows,widths:[12,24,10,34,10,11,11,11,12,12],freeze:"A2",filter:"A1:J"+rows.length});
   /* expenses */
   rows=[hdr(["Date","Kind","Note","Amount"])];
   M.live.filter(function(r){ return r.k==="e"; }).sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; }).forEach(function(r){ rows.push([c(UI.dmy(r.d)),c(r.x.c||""),c(r.x.t||""),m(r.x.a)]); });
