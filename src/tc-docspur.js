@@ -7,7 +7,7 @@
    spl (supplier place), ln (line number on the form, keeps the order). So stock goes up and the cost is counted like every other purchase. One bill = the records sharing x.g.
    SCREENS: list (search by supplier / bill no / item / serial) > a purchase (supplier with phone to call, items, each serial number: sold to whom / still in stock, supplier
    warranty valid / over; Edit, Delete) > the form (supplier, phone, place, bill no, date, items From my list with qty, rate, serial numbers, supplier warranty; transport
-   for the whole bill, shared over the items by value). Edit = the new records are made first, then the old ones are cancelled (nothing is lost if it is refused).
+   for the whole bill, shared over the items by value; 2026-11-28 the supplier's discount, shared the same way as ds - line amount q*rt+tr-ds). Edit = the new records are made first, then the old ones are cancelled (nothing is lost if it is refused).
    Hooks used by tc-docs.js: window.tdPurHtml(serials) = the "Bought from" box, window.tdPurStockHtml(query) = serials bought but not sold yet. Needs tc-docs.js. */
 (function(){
  var SH=window.__tcShop, DX=window.__tcDocs;
@@ -25,16 +25,16 @@
   SH.calc().live.forEach(function(r){
    if(r.k!=="b"||!r.x) return;
    var x=r.x, key=x.g||((x.su||"")+"|"+(x.bn||"")+"|"+r.d), b=M[key];
-   if(!b){ b=M[key]={g:key,d:r.d,ts:r.ts,su:x.su||"",bn:x.bn||"",ph:"",pl:"",tr:0,L:[],total:0}; out.push(b); }
+   if(!b){ b=M[key]={g:key,d:r.d,ts:r.ts,su:x.su||"",bn:x.bn||"",ph:"",pl:"",tr:0,ds:0,L:[],total:0}; out.push(b); }
    if(x.sph&&!b.ph) b.ph=x.sph;
    if(x.spl&&!b.pl) b.pl=x.spl;
    var p=null; try{ p=SH.prod(x.p); }catch(e){}
-   var q=+x.q||0, rt=+x.rt||0, tr=+x.tr||0;
+   var q=+x.q||0, rt=+x.rt||0, tr=+x.tr||0, ds=+x.ds||0;
    b.L.push({r:r,p:x.p,n:p?p.n:"?",u:p&&p.u?p.u:"",q:q,rt:rt,tr:tr,sn:x.ser||"",sw:+x.sw||0,ln:+x.ln||0});
-   b.tr+=tr; b.total+=q*rt+tr;
+   b.tr+=tr; b.ds+=ds; b.total+=q*rt+tr-ds;
   });
   /* records made in the same millisecond have no fixed order: x.ln (the line number on the form) keeps the order they were entered in */
-  out.forEach(function(b){ b.tr=r2(b.tr); b.total=r2(b.total); b.L.sort(function(a,c){ return a.ln-c.ln; }); });
+  out.forEach(function(b){ b.tr=r2(b.tr); b.ds=r2(b.ds); b.total=r2(b.total); b.L.sort(function(a,c){ return a.ln-c.ln; }); });
   out.sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:(a.ts<b.ts?1:-1); });
   return out;
  }
@@ -136,8 +136,9 @@
    '<div class="tdC"><div style="font-size:19px">'+from(b)+'</div><div class="tdM">'+(b.bn?E(T("ബിൽ നമ്പർ ","Bill no. "))+E(b.bn)+' · ':'')+E(U.dm(b.d))+'</div></div>'+
    '<div class="tdC" style="padding:4px 14px">'+lines+
    (b.tr>0?'<div class="tdRow"><span>'+E(T("കൊണ്ടുവരാനുള്ള ചെലവ് (ട്രാൻസ്പോർട്ട്)","Transport"))+'</span><b>'+mny(b.tr)+'</b></div>':'')+
+   (b.ds>0?'<div class="tdRow"><span>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട്","Discount from the supplier"))+'</span><b>− '+mny(b.ds)+'</b></div>':'')+
    '<div class="tdRow"><span><b>'+E(T("ആകെ","Total"))+'</b></span><span class="tdTot">'+mny(b.total)+'</span></div></div>'+
-   '<div class="tdC"><button class="tdBtn g" style="margin-top:0" onclick="tdPurEdit(\''+enc(b.g)+'\')">✏ '+E(T("മാറ്റുക (ട്രാൻസ്പോർട്ട്, വില, സീരിയൽ ...)","Edit (transport, rate, serial ...)"))+'</button>'+
+   '<div class="tdC"><button class="tdBtn g" style="margin-top:0" onclick="tdPurEdit(\''+enc(b.g)+'\')">✏ '+E(T("മാറ്റുക (ട്രാൻസ്പോർട്ട്, ഡിസ്കൗണ്ട്, വില, സീരിയൽ ...)","Edit (transport, discount, rate, serial ...)"))+'</button>'+
    '<button class="tdBtn r" onclick="tdPurDelAsk(\''+enc(b.g)+'\')">🗑 '+E(T("ഒഴിവാക്കുക","Delete"))+'</button></div>';
  };
  window.tdPurDelAsk=function(g){
@@ -152,11 +153,11 @@
  };
 
  /* ---------- the form ---------- */
- function newP(){ return {g:"",old:[],sup:"",ph:"",pl:"",bn:"",dt:U.today(),tr:"",L:[]}; }
+ function newP(){ return {g:"",old:[],sup:"",ph:"",pl:"",bn:"",dt:U.today(),tr:"",ds:"",L:[]}; }
  window.tdPurNew=function(){ P=newP(); DX.go("purform",{}); };
  window.tdPurEdit=function(g){
   var b=bill(dec(g)); if(!b) return;
-  P={g:b.g,old:b.L.map(function(l){ return l.r.id; }),sup:b.su,ph:b.ph,pl:b.pl,bn:b.bn,dt:b.d,tr:b.tr>0?b.tr:"",
+  P={g:b.g,old:b.L.map(function(l){ return l.r.id; }),sup:b.su,ph:b.ph,pl:b.pl,bn:b.bn,dt:b.d,tr:b.tr>0?b.tr:"",ds:b.ds>0?b.ds:"",
    L:b.L.map(function(l){ return {p:l.p,n:l.n,u:l.u,q:l.q,rt:l.rt,sn:l.sn,sw:l.sw||""}; })};
   DX.go("purform",{g:b.g});
  };
@@ -168,9 +169,10 @@
  }
  function totHtml(){
   var it=0; P.L.forEach(function(l){ it+=(+l.q||0)*(+l.rt||0); });
-  var tr=Math.max(0,+P.tr||0);
+  var tr=Math.max(0,+P.tr||0), ds=Math.max(0,+P.ds||0);
   return '<div class="tdRow"><span>'+E(T("സാധനങ്ങൾ","Items"))+'</span><b>'+mny(it)+'</b></div>'+(tr?'<div class="tdRow"><span>'+E(T("ട്രാൻസ്പോർട്ട്","Transport"))+'</span><b>+ '+mny(tr)+'</b></div>':'')+
-   '<div class="tdRow"><span><b>'+E(T("ആകെ","Total"))+'</b></span><span class="tdTot">'+mny(it+tr)+'</span></div>';
+   (ds?'<div class="tdRow"><span>'+E(T("ഡിസ്കൗണ്ട്","Discount"))+'</span><b>− '+mny(ds)+'</b></div>':'')+
+   '<div class="tdRow"><span><b>'+E(T("ആകെ","Total"))+'</b></span><span class="tdTot">'+mny(it+tr-ds)+'</span></div>';
  }
  function lineHtml(i){
   var l=P.L[i];
@@ -195,6 +197,7 @@
    '<div class="tdC"><b>'+E(T("വാങ്ങിയ സാധനങ്ങൾ","Items bought"))+'</b><div id="tdPuLines">'+linesHtml()+'</div>'+
    '<button class="tdBtn s" onclick="tdPuPick()">📦 '+E(T("എന്റെ ലിസ്റ്റിൽ നിന്ന്","From my list"))+'</button></div>'+
    '<div class="tdC"><label style="margin-top:0">'+E(T("കൊണ്ടുവരാനുള്ള ചെലവ് - ട്രാൻസ്പോർട്ട് (ബില്ലിൽ ഒരു തവണ, ഓപ്ഷണൽ)","Transport for the whole bill (once, optional)"))+'</label><input id="tdPtr" type="number" inputmode="decimal" value="'+E(P.tr)+'" oninput="tdPuS(\'tr\',this.value);tdPuTot()">'+
+   '<label>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട് (₹) - ബില്ലിൽ നിന്ന് കുറച്ചത്, ഓപ്ഷണൽ","Discount from the supplier (₹) - taken off the bill, optional"))+'</label><input id="tdPds" type="number" inputmode="decimal" value="'+E(P.ds||"")+'" oninput="tdPuS(\'ds\',this.value);tdPuTot()">'+
    '<div id="tdPuTot" style="margin-top:8px">'+totHtml()+'</div></div>'+
    '<button class="tdBtn" onclick="tdPuSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save"))+'</button>';
  };
@@ -262,11 +265,16 @@
    if(!(+l.rt>0)){ say(T(l.n+": വില ചേർക്കുക",l.n+": enter the rate")); return; }
   }
   var it=0; P.L.forEach(function(l){ it+=(+l.q)*(+l.rt); });
+  var ds=Math.max(0,+P.ds||0);
+  if(ds>0&&ds>=it+Math.max(0,+P.tr||0)){ say(T("ഡിസ്കൗണ്ട് ബില്ലിന്റെ തുകയേക്കാൾ കൂടുതലാണ്","The discount is more than the bill")); return; }
+  var dsh=P.L.map(function(m){ return it>0?r2(ds*(r2(+m.q)*(+m.rt))/it):0; }), dsg=r2(dsh.reduce(function(a,v){ return a+v; },0));
+  if(dsh.length&&ds>0&&Math.abs(dsg-r2(ds))>0.004) dsh[dsh.length-1]=r2(dsh[dsh.length-1]+r2(ds)-dsg);
   var tr=Math.max(0,+P.tr||0), g=P.g||H.uid(), dt=/^\d{4}-\d{2}-\d{2}$/.test(P.dt||"")?P.dt:U.today();
   var ph=U.cap(P.ph,20), pl=U.cap(P.pl,40), bn=U.cap(P.bn,30), made=[];
   for(var j=0;j<P.L.length;j++){
    var m=P.L[j], q=r2(+m.q), rt=+m.rt;
    var x={p:m.p,q:q,rt:rt,tr:it>0?r2(tr*(q*rt)/it):0,su:sup,bn:bn,g:g,ln:j+1};
+   if(dsh[j]>0.004) x.ds=dsh[j];
    var sn=U.snClean(m.sn); if(sn) x.ser=sn;
    var w=Math.round(+m.sw||0); if(w>0&&w<=240) x.sw=w;
    if(ph) x.sph=ph; if(pl) x.spl=pl;
