@@ -144,10 +144,10 @@
    out.push({name:"Sales",rows:rows,widths:[12,34,8,10,16,8,15,12,22,18,14,16],freeze:"A2",filter:"A1:L"+Math.max(2,lastS)});
 
    /* ---------- Purchases ---------- */
-   rows=[hdr(["Date","Supplier","Bill no.","Item","Qty (units)","Rate / unit","Transport","GST %","Total (with GST)","Taxable value","GST","Unpaid part"])];
+   rows=[hdr(["Date","Supplier","Bill no.","Item","Qty (units)","Rate / unit","Transport - discount","GST %","Total (with GST)","Taxable value","GST","Unpaid part"])];
    var p1=0, p2=0, p3=0;
    pu.sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; }).forEach(function(r){
-    var x=r.x||{}, p=P[x.p], q=+x.q||0, rt=+x.rt||0, tr2=+x.tr||0, am=q*rt+tr2, gr=+x.gr>0?+x.gr:0, gs=gr?am*gr/(100+gr):0;
+    var x=r.x||{}, p=P[x.p], q=+x.q||0, rt=+x.rt||0, tr2=(+x.tr||0)-(+x.ds||0), am=q*rt+tr2,   /* transport share less the supplier's discount share (2026-11-28) */ gr=+x.gr>0?+x.gr:0, gs=gr?am*gr/(100+gr):0;
     p1+=am; p2+=am-gs; p3+=gs;
     var rn=rows.length+1;
     rows.push([c(dmy(r.d)),c(x.su||""),c(x.bn||""),c(p?p.n:"?"),c(q),m(rt),m(tr2),c(gr||""),m(am),{f:"I"+rn+"-K"+rn,v:r2(am-gs),s:{border:1,fmt:MON}},m(gs),m(+x.cr||0)]);
