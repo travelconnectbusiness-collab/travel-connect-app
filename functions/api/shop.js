@@ -156,7 +156,7 @@ function forStaff(row, w) {
       if (x.sid === w.sid) return row;
       return Object.assign({}, row, { x: { p: x.p, q: x.q, g: x.g, sid: x.sid, sn: x.sn } });
     }
-    case "b": { const o = Object.assign({}, x); ["rt", "tr", "cr", "su", "bn", "ln", "pr", "no"].forEach((k) => { delete o[k]; }); return Object.assign({}, row, { x: o }); }
+    case "b": { const o = Object.assign({}, x); ["rt", "tr", "ds", "cr", "su", "bn", "ln", "pr", "no"].forEach((k) => { delete o[k]; });   /* ds = supplier discount share (2026-11-28) - a cost figure too */ return Object.assign({}, row, { x: o }); }
     case "m": case "a": case "v": return row;
     case "c": return STAFF_CFG.has(x.k) ? row : null;
     default: return null;   /* e expenses, o money records */
