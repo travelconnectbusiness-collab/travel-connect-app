@@ -811,6 +811,14 @@ const MARKERS = [
   ["src/tc-perscloud.js", "tcInPlayApp", "Play Store app: cloud backup purchase hidden inside the Play app"],
   [".github/workflows/play-app.yml", "bubblewrap update --skipVersionUpgrade", "Play Store app: GitHub builds the app (Bubblewrap)"],
   [".github/workflows/play-app.yml", "targetSdkVersion 36", "Play Store app: targets Android 16 as Google Play requires"],
+  ["src/tc-shop.js", "function bAmt(", "Purchase line amount less the supplier's discount (avg cost, report, GST)"],
+  ["src/tc-shopui.js", "id=\"puDs\"", "Purchase screen: discount from the supplier box"],
+  ["src/tc-shoppur.js", "pbEd", "Purchase bills: change the supplier's discount"],
+  ["src/tc-docspur.js", "tdPds", "My purchases (skilled work): discount from the supplier"],
+  ["src/tc-capack.js", "Transport - discount", "CA pack purchases: transport less the supplier's discount"],
+  ["functions/api/shop.js", "\"ds\", \"cr\"", "Staff never see the supplier's discount (cost figure, shop.js)"],
+  ["src/tc-shop.js", "st:+x.st===1", "Wage paid on the counted cash settles that day's share"],
+  ["src/tc-shoprep.js", "tsRpWgOn", "Wage paid: on the cash counted in the shop switch"],
 ];
 
 /* ---------- helpers ---------- */
