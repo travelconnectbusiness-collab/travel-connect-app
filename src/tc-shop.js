@@ -2,7 +2,7 @@
    For the aquarium / pet shop (Mrithasanjeevani): products, sales, purchases (with transport shared over the bill), dead fish / loss,
    expenses, stock corrections. The book is a list of small records (never edited in place):
      p product  {i:productId,n:name,t:'f' fish|'i' item,c:category,pk:units per pack,pr:selling price,lo:low-stock mark,oq:opening qty,ov:opening value,al:other name,off:1 hidden,rc:[{i,q}] recipe,u:unit text,nt:1 stock not counted,ec:estimated cost each}
-     s sale     {p,q,pr,pm:'C'|'U'|'D' card|'B' bank|'K' credit|'O',g:group,rp:rate as typed,no:note,sp:{C,U,D,B,K: money of the BILL paid each way (split payment),same on every line},bt:sum of sp}            b purchase {p,q,rt:rate per unit,tr:transport share,su:supplier,bn:bill no,g}
+     s sale     {p,q,pr,pm:'C'|'U'|'D' card|'B' bank|'K' credit|'O',g:group,rp:rate as typed,no:note,sp:{C,U,D,B,K: money of the BILL paid each way (split payment),same on every line},bt:sum of sp}            b purchase {p,q,rt:rate per unit,tr:transport share,ds:share of the supplier's discount (2026-11-28; line amount = q*rt+tr-ds),su:supplier,bn:bill no,g}
      m dead/loss {p,q,r}   e expense {c,a,t}   a stock correction {p,q:+/- units,r}   o money records {t:'rc',cu,a,pm} = received from a credit customer,
        {t:'sp',su,a,pm} = paid to a supplier (older design {t:'in'|'out'} is unused). A sale with pm:'K' + cu:name is on CREDIT; a purchase with cr:amount
        has that part unpaid (dues = sum of cr - payments). Both are never counted as cash taken / paid at the time.
@@ -129,6 +129,9 @@
  var WS_CATS=["Engine parts","Brake","Clutch","Suspension","Electrical","Battery","Tyre / Tube","Oil & Lubricants","Filters","Body parts","Accessories","Other"];
  var GEN_CATS=["Grocery","Food","Drinks","Stationery","Electronics","Electricals","Hardware","Clothing","Toys","Medicines","Cosmetics","Accessories","Other"];
  function cfgVal(c,k,def){ return c.hasOwnProperty(k)&&c[k]!==""&&c[k]!=null?c[k]:def; }
+ /* the money of one purchase line: quantity x rate + its share of the transport - its share of the supplier's discount (owner 2026-11-28:
+    the supplier billed 3010 and took 2950; the discount lowers the real cost of the items, so stock value and profit stay right) */
+ function bAmt(x){ return (+x.q||0)*(+x.rt||0)+(+x.tr||0)-(+x.ds||0); }
  function calc(){
   guard();
   if(memo&&memo.ver===S.ver) return memo;
@@ -162,7 +165,7 @@
   function acc(i){ return A[i]||(A[i]={pq:0,pv:0,pt:0,sq:0,sv:0,dq:0,adj:0,last:"",lastBuy:"",missing:1}); }
   live.forEach(function(r){
    var x=r.x||{}, a;
-   if(r.k==="b"&&x.p){ a=acc(x.p); a.pq+=+x.q||0; a.pv+=(+x.q||0)*(+x.rt||0)+(+x.tr||0); if(+x.gr>0) a.pt+=((+x.q||0)*(+x.rt||0)+(+x.tr||0))*x.gr/(100+ +x.gr); a.lastBuy=r.d>a.lastBuy?r.d:a.lastBuy; }
+   if(r.k==="b"&&x.p){ a=acc(x.p); a.pq+=+x.q||0; a.pv+=bAmt(x); if(+x.gr>0) a.pt+=bAmt(x)*x.gr/(100+ +x.gr); a.lastBuy=r.d>a.lastBuy?r.d:a.lastBuy; }
    else if(r.k==="s"&&x.p){
     var pr=prods[x.p];
     var rcs=x.rc&&x.rc.length?x.rc:(pr&&pr.rc&&pr.rc.length?pr.rc:null);   /* the sale keeps the recipe it was made with, so changing a recipe later never rewrites old stock */
@@ -292,12 +295,12 @@
     if(x.sb){ var xb=R.xsb[x.sb]||(R.xsb[x.sb]={}), pb=R.psb[x.sb]||(R.psb[x.sb]={}); xb[r.d]=(xb[r.d]||0)+tot-tx2; pb[r.d]=(pb[r.d]||0)+lp; }
    }else if(r.k==="e"){
     var a=+x.a||0; R.exp+=a; R.expBy[x.c||"Other"]=(R.expBy[x.c||"Other"]||0)+a; R.expList.push(r);
-    if(x.c==="Wage"){ R.wagePaid+=a; wl.push({w:x.w||"",t:x.t||"",a:a}); }
+    if(x.c==="Wage"){ R.wagePaid+=a; wl.push({w:x.w||"",t:x.t||"",a:a,d:r.d,st:+x.st===1}); }
    }else if(r.k==="m"){
     var c=(+x.q||0)*(p?p.avg:0); R.dead+=c; R.deadQty+=+x.q||0; R.deadList.push({r:r,p:p,cost:c});
    }else if(r.k==="b"){
-    R.bought+=(+x.q||0)*(+x.rt||0)+(+x.tr||0);
-    if(+x.gr>0){ var am=(+x.q||0)*(+x.rt||0)+(+x.tr||0), tp=am*x.gr/(100+ +x.gr), gi=G(x.gr); gi.inBase+=am-tp; gi.inTax+=tp; R.gstIn+=tp; }
+    R.bought+=bAmt(x);
+    if(+x.gr>0){ var am=bAmt(x), tp=am*x.gr/(100+ +x.gr), gi=G(x.gr); gi.inBase+=am-tp; gi.inTax+=tp; R.gstIn+=tp; }
    }else if(r.k==="o"&&x.t==="rc"){
     var rv=+x.a||0; R.recv+=rv; if(x.pm==="U") R.recvUpi+=rv; else if(x.pm==="D") R.recvCard+=rv; else if(x.pm==="B") R.recvBank+=rv; else R.recvCash+=rv;
    }else if(r.k==="o"&&x.t==="sp"){
@@ -311,13 +314,18 @@
   R.staff=[]; R.wagePct=0; R.wageSal=0; R.wageOther=0;
   if(wageOn()){
    var SL=staff(), byId={}; SL.forEach(function(p){ byId[p.id]=p; });
+   /* "paid on the counted cash" (owner 2026-11-28): a wage payment saved with st:1 IS that person's share-of-sales wage for its day - the share is
+      not worked out again from the recorded sales of that day, so a counted cash a little below / above the book leaves nothing "still to pay" for that day.
+      Days without such a payment are worked out from the sales as before; the monthly salary part never changes. */
+   var SET={}; wl.forEach(function(w){ if(w.st&&w.w){ var m=SET[w.w]||(SET[w.w]={}); m[w.d]=(m[w.d]||0)+w.a; } });
    R.staff=SL.map(function(p){
-    var inR=function(d){ return (!p.s||d>=p.s)&&(!p.e||d<=p.e); }, shopSold=0, own=0, pf=p.m==="pf";
+    var inR=function(d){ return (!p.s||d>=p.s)&&(!p.e||d<=p.e); }, shopSold=0, own=0, pf=p.m==="pf", ST=SET[p.id]||{}, setAmt=0, setDays=0;
     var DAYS=pf?R.pd:R.xd, MINE=(pf?R.psb:R.xsb)[p.id]||{};   /* sales without GST, or profit without GST - per person's choice (m) */
-    Object.keys(DAYS).forEach(function(d){ if(inR(d)) shopSold+=DAYS[d]; });
-    Object.keys(MINE).forEach(function(d){ if(inR(d)) own+=MINE[d]; });
-    var base=Math.max(0,p.b==="own"?own:shopSold), pct=Math.floor(base/100)*p.pc, sal=salaryFor(p.sal,d1,d2,p.s,p.e);   /* share of the whole shop, or only what this person sold (b:"own") */
-    return {id:p.id,n:p.n,sal:sal,pct:pct,due:sal+pct,paid:0,left:0,pc:p.pc,msal:p.sal,own:own,b:p.b,m:p.m||""};
+    Object.keys(ST).forEach(function(d){ if(inR(d)){ setAmt+=ST[d]; setDays++; } });
+    Object.keys(DAYS).forEach(function(d){ if(inR(d)&&ST[d]==null) shopSold+=DAYS[d]; });
+    Object.keys(MINE).forEach(function(d){ if(inR(d)&&ST[d]==null) own+=MINE[d]; });
+    var base=Math.max(0,p.b==="own"?own:shopSold), pct=Math.floor(base/100)*p.pc+setAmt, sal=salaryFor(p.sal,d1,d2,p.s,p.e);   /* share of the whole shop, or only what this person sold (b:"own") */
+    return {id:p.id,n:p.n,sal:sal,pct:pct,due:sal+pct,paid:0,left:0,pc:p.pc,msal:p.sal,own:own,b:p.b,m:p.m||"",cdays:setDays,camt:setAmt};
    });
    wl.forEach(function(w){
     var t=null; R.staff.forEach(function(p){ if(w.w&&p.id===w.w) t=p; });
@@ -376,7 +384,7 @@
  function offChange(f){ listeners=listeners.filter(function(g){ return g!==f; }); }
 
  load();
- window.__tcShop={setDemo:setDemo,add:add,addMany:addMany,cancel:cancel,replace:replace,setCfg:setCfg,cfg:cfg,kind:kind,wageOn:wageOn,wageRate:wageRate,wageSal:wageSal,staff:staff,setStaff:setStaff,calc:calc,products:products,prod:prod,findName:findName,search:search,categories:categories,catName:catName,suppliers:suppliers,
+ window.__tcShop={bAmt:bAmt,setDemo:setDemo,add:add,addMany:addMany,cancel:cancel,replace:replace,setCfg:setCfg,cfg:cfg,kind:kind,wageOn:wageOn,wageRate:wageRate,wageSal:wageSal,staff:staff,setStaff:setStaff,calc:calc,products:products,prod:prod,findName:findName,search:search,categories:categories,catName:catName,suppliers:suppliers,
   pay:payParts,report:report,stockValue:stockValue,topSellers:topSellers,unitCost:unitCost,usage:usage,ledger:ledger,newProduct:newProduct,saveProduct:function(x){ return add("p",Object.assign({},(x.i&&prod(x.i)?prod(x.i).raw:{}),x)); },
   isStaff:function(){ return !!stf(); },role:function(){ var s=stf(); return s?s.role:"owner"; },staffInfo:stf,
   sync:sync,later:later,status:status,onChange:onChange,offChange:offChange,reload:load,
