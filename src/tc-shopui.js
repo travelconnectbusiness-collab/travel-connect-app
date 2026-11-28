@@ -734,7 +734,7 @@
 
  /* ---------- PURCHASE ---------- */
  TITLE.purchase=function(){ return "📥 "+T("വാങ്ങൽ","Purchase"); };
- function newPur(){ return {sup:"",bn:"",tr:"",date:H.today(),lines:[],sel:null,stage:1}; }
+ function newPur(){ return {sup:"",bn:"",tr:"",ds:"",date:H.today(),lines:[],sel:null,stage:1}; }
  SC.purchase=function(){
   var s=U.pur=U.pur&&U.pur.lines.length?U.pur:newPur(); s.sel=null;
   if(s.stage===2){ puStage2(); return; }
@@ -747,7 +747,7 @@
   puLines();
  };
  window.tsPuGxSet=function(v){ v=v==="1"?"1":"0"; try{ if(SH.cfg("pugx","0")!==v) SH.setCfg("pugx",v); }catch(e){} };
- window.tsPuHead=function(){ var s=U.pur; s.sup=($("puS").value||"").trim(); s.bn=($("puB").value||"").trim(); var d=$("puD"); if(d) s.date=d.value; var t=$("puT"); if(t) s.tr=t.value; };
+ window.tsPuHead=function(){ var s=U.pur; s.sup=($("puS").value||"").trim(); s.bn=($("puB").value||"").trim(); var d=$("puD"); if(d) s.date=d.value; var t=$("puT"); if(t) s.tr=t.value; var dz=$("puDs"); if(dz) s.ds=dz.value; };
  function puSelect(p){
   tsPuHead(); U.pur.sel=p.id;
   $("puSel").innerHTML='<div style="margin-top:10px;font-size:20px;font-weight:800">'+E(p.n)+'</div><div class="tsM">'+E(stockTxt(p))+'</div>'+
@@ -782,16 +782,20 @@
    s.lines.map(function(l,i){ return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.units)+' × '+(l.gx?l.rb.toFixed(2)+' + '+l.gp+'% GST = '+l.perUnit.toFixed(2):l.perUnit.toFixed(2))+'</div></div><div><b>'+money(l.total)+'</b> <button class="tsX" onclick="tsPuDel('+i+')">✕</button></div></div>'; }).join("")+
    '<div class="tsRow"><span>'+E(T("സാധനങ്ങൾ","Items"))+'</span><b>'+money(tot)+'</b></div>'+
    '<label>'+E(T("കൊണ്ടുവരാനുള്ള ചെലവ് (ട്രാൻസ്പോർട്ട്) - ബില്ലിൽ ഒരു തവണ മാത്രം","Transport for the whole bill (once)"))+'</label><input id="puT" type="number" inputmode="decimal" value="'+E(s.tr)+'" onchange="tsPuHead()">'+
+   /* supplier's discount (owner 2026-11-28: billed 3010, took 2950): taken off the bill and shared over the items by value, like the transport */
+   '<label>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട് (₹) - ബില്ലിൽ നിന്ന് കുറച്ചത്, ഓപ്ഷണൽ","Discount from the supplier (₹) - taken off the bill, optional"))+'</label><input id="puDs" type="number" inputmode="decimal" value="'+E(s.ds||"")+'" onchange="tsPuHead()">'+
    '<button class="tsBtn" onclick="tsPuNext()">'+E(T("അടുത്തത് → വില ഉറപ്പിക്കുക","Next → selling prices"))+'</button>';
  }
  window.tsPuDel=function(i){ tsPuHead(); U.pur.lines.splice(i,1); puLines(); };
  /* transport shared over the lines by value; landing cost per unit */
  function puLand(){
-  var s=U.pur, tot=s.lines.reduce(function(a,l){ return a+l.total; },0), tr=Math.max(0,parseFloat(s.tr)||0);
-  s.lines.forEach(function(l){ l.tr=tot>0?tr*l.total/tot:0; l.land=l.units>0?(l.total+l.tr)/l.units:0; });
+  var s=U.pur, tot=s.lines.reduce(function(a,l){ return a+l.total; },0), tr=Math.max(0,parseFloat(s.tr)||0), ds=Math.min(tot+tr,Math.max(0,parseFloat(s.ds)||0));
+  s.lines.forEach(function(l){ l.tr=tot>0?tr*l.total/tot:0; l.ds=tot>0?ds*l.total/tot:0; l.land=l.units>0?(l.total+l.tr-l.ds)/l.units:0; });
  }
  window.tsPuNext=function(){
   tsPuHead(); var s=U.pur; if(!s.lines.length) return;
+  var it=s.lines.reduce(function(a,l){ return a+l.total; },0), ds=Math.max(0,parseFloat(s.ds)||0);
+  if(ds>0&&ds>=it+Math.max(0,parseFloat(s.tr)||0)){ say(T("ഡിസ്കൗണ്ട് ബില്ലിന്റെ തുകയേക്കാൾ കൂടുതലാണ്","The discount is more than the bill")); return; }
   puLand(); s.stage=2; render();
  };
  function puStage2(){
@@ -807,7 +811,7 @@
    '<button class="tsBtn" onclick="tsPuSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save purchase"))+'</button><button class="tsBtn g" onclick="tsPuBack()">← '+E(T("പിന്നോട്ട്","Back"))+'</button>';
   s.lines.forEach(function(l,i){ tsPuMg(i); });
  }
- function puBill(){ return U.pur.lines.reduce(function(a,l){ return a+l.total+(l.tr||0); },0); }
+ function puBill(){ return U.pur.lines.reduce(function(a,l){ return a+l.total+(l.tr||0)-(l.ds||0); },0); }
  window.U_puPaid=function(v){ U.pur.paid=v===""?null:Math.max(0,parseFloat(v)||0); };
  window.tsPuMg=function(i){
   var l=U.pur.lines[i], pr=num("puP"+i), e=$("puM"+i); l.price=pr;
@@ -821,10 +825,14 @@
   if(unpaid<0.5) unpaid=0;
   if(unpaid>0&&!s.sup){ say(T("കടം ഉള്ളതുകൊണ്ട് കടയുടെ പേര് (സപ്ലൈയർ) നൽകണം - പിന്നോട്ട് പോയി നൽകുക","The supplier's name is needed for a due - go back and enter it")); return; }
   for(var i=0;i<s.lines.length;i++){ if(!(s.lines[i].price>0)&&!confirm(T("ചില സാധനങ്ങൾക്ക് വില ഇല്ല. തുടരട്ടേ?","Some items have no selling price. Continue?"))) return; }
-  s.lines.forEach(function(l){
+  /* discount shares rounded to paise, the last line takes the rounding left over, so the shares add up to the discount typed */
+  var dsT=Math.round(s.lines.reduce(function(a,l){ return a+(l.ds||0); },0)*100)/100, dsR=s.lines.map(function(l){ return Math.round((l.ds||0)*100)/100; }), dsG=Math.round(dsR.reduce(function(a,v){ return a+v; },0)*100)/100;
+  if(dsR.length&&dsT>0&&Math.abs(dsG-dsT)>0.004) dsR[dsR.length-1]=Math.round((dsR[dsR.length-1]+dsT-dsG)*100)/100;
+  s.lines.forEach(function(l,li){
    var br={p:l.p,q:l.units,rt:l.perUnit,tr:l.tr||0,su:s.sup,bn:s.bn,g:g};
+   if(dsR[li]>0) br.ds=dsR[li];
    var gp=SH.prod(l.p); if(gp&&gp.g>0&&SH.cfg("gst","0")==="1") br.gr=gp.g;
-   if(unpaid>0&&bill>0) br.cr=Math.round((l.total+(l.tr||0))*unpaid/bill*100)/100;
+   if(unpaid>0&&bill>0) br.cr=Math.round((l.total+(l.tr||0)-(l.ds||0))*unpaid/bill*100)/100;
    SH.add("b",br,d);
    var p=SH.prod(l.p), ch={};
    if(p){ if(l.price>0&&Math.abs(l.price-p.pr)>0.001) ch.pr=l.price; if(l.pk>1&&l.pk!==p.pk) ch.pk=l.pk; if(Object.keys(ch).length){ ch.i=p.id; SH.saveProduct(ch); } }
