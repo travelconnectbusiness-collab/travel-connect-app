@@ -819,6 +819,8 @@ const MARKERS = [
   ["functions/api/shop.js", "\"ds\", \"cr\"", "Staff never see the supplier's discount (cost figure, shop.js)"],
   ["src/tc-shop.js", "st:+x.st===1", "Wage paid on the counted cash settles that day's share"],
   ["src/tc-shoprep.js", "tsRpWgOn", "Wage paid: on the cash counted in the shop switch"],
+  ["functions/api/backup.js", "copyLocked", "A locked cloud backup keeps no unlocked safety copy (backup.js)"],
+  ["src/tc-perslock.js", "function pwWeak(", "Password lock: a new password must be strong (8+, not only numbers)"],
 ];
 
 /* ---------- helpers ---------- */
