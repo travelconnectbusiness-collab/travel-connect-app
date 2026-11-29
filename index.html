@@ -223,11 +223,13 @@ body{ background:var(--tcBg); color:var(--tcInk); -webkit-font-smoothing:antiali
 <div id="modal" class="modal hidden"><div class="modalbox" id="modalBody"></div></div>
 
 <!-- device headers FIRST (2026-11-29): the server now always checks X-TC-Mobile / X-TC-Device, so they must be on the very first /api call of the page; tc-regdocs.js loaded this file too late -->
-<script src="/src/tc-devhdr.js?v=20261114a"></script>
+<script src="/src/tc-devhdr.js?v=20261129a"></script>
 <script src="/src/landing.js?v=20261012a"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- outside libraries (2026-11-29 pre-audit): jsPDF 4.2.1 (2.5.1 had CVE-2025-29907 / CVE-2025-57810); every file pinned with its cdnjs
+     integrity hash (SRI) - if cdnjs ever served a changed file, the browser refuses to run it -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js" integrity="sha512-plOdviVmws4Y3JAvbnpfKb2hVxKM1lCwsi3vmElYRj+tiDLffZ4FVUj5a8vyKJ9pIgl8JCAHEJ4D1iUKBecswg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha512-BNaRQnYJYiPSqHHDb58B0yaPfCu+Wgds8Gp/gU33kqBtgNS4tSPHuGibyoeqMV/TJlSKda6FXzoEyYGjTe+vXA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <script>window.addEventListener('error',function(e){if(window.__tcNoStore)return;alert('LOAD ERROR: '+e.message+' | file: '+e.filename+' | line: '+e.lineno+' col: '+e.colno);});</script>
 
