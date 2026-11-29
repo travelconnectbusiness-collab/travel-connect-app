@@ -167,6 +167,15 @@ function tcBkSchedule(){
  const wait=Math.max(25000,90000-(Date.now()-tcBkLastRun));
  tcBkTimer=setTimeout(()=>tcBackupNow(false),wait);
 }
+/* Retry (2026-11-29 security audit): an automatic backup that failed (no network) used to wait for the next change. Now it is tried again
+   when the network comes back, when the app opens and when it comes back on screen. tcBackupNow(false) sends nothing when the data
+   equals the last backup that reached the server (tc_bk_hash is written only after a saved backup). */
+(function(){
+ function kick(){ try{ if(navigator.onLine&&tcBkEligible()) tcBkSchedule(); }catch(e){} }
+ window.addEventListener("online",kick);
+ document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") kick(); });
+ setTimeout(kick,8000);
+})();
 (function(){
  if(typeof save!=="function") return;
  const origSave=save;
