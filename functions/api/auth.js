@@ -77,6 +77,19 @@ async function recordAppMode(env, mobile, mode) {
    - 5 wrong tries from one address (or 40 from all addresses together) -> locked for 15 minutes (table admin_login_fail);
    - expired admin sessions are cleaned out at every successful login.
    Order of checks: hashed password -> old plain-text override (converted) -> the Cloudflare secret ADMIN_PASSWORD. */
+/* login rate limit (2026-11-29 pre-audit): one row per login call, kept 10 minutes */
+async function loginTooMany(env, mobile, ip) {
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_hits (mobile TEXT, ip TEXT, at INTEGER)").run();
+    const now = Date.now(), since = now - 10 * 60 * 1000;
+    if (Math.random() < 0.05) await env.DB.prepare("DELETE FROM login_hits WHERE at<?").bind(since).run();
+    const m = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_hits WHERE mobile=? AND at>?").bind(String(mobile).slice(0, 20), since).first();
+    const i = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_hits WHERE ip=? AND at>?").bind(String(ip).slice(0, 64), since).first();
+    if ((m && m.n >= 10) || (i && i.n >= 120)) return true;
+    await env.DB.prepare("INSERT INTO login_hits (mobile, ip, at) VALUES (?,?,?)").bind(String(mobile).slice(0, 20), String(ip).slice(0, 64), now).run();
+    return false;
+  } catch (e) { return false; }
+}
 const ADMIN_ITER = 100000; /* the most Cloudflare Workers allow */
 const ADMIN_LOCK_MS = 15 * 60 * 1000;
 const b64 = (buf) => { let s = ""; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
@@ -331,6 +344,14 @@ export async function onRequestPost({ request, env }) {
   if (action === "login") {
     const name = (body.name || "").trim();
     const mobile = (body.mobile || "").trim();
+    /* 2026-11-29 pre-audit: login attempts are limited - 10 per mobile and 120 per network address in 10 minutes (many phones in India
+       share one mobile-network address, so the address limit is generous). Stops scripted guessing and floods of login calls. */
+    if (mobile) {
+      const lip = request.headers.get("CF-Connecting-IP") || "unknown";
+      if (await loginTooMany(env, mobile, lip)) {
+        return Response.json({ ok: false, error: "too_many_attempts" }, { status: 429 });
+      }
+    }
     const deviceToken = (body.device_token || "").trim();
     const role = body.role === "customer" ? "customer" : "owner";
     if (!name || !mobile) {
