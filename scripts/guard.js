@@ -821,6 +821,19 @@ const MARKERS = [
   ["src/tc-shoprep.js", "tsRpWgOn", "Wage paid: on the cash counted in the shop switch"],
   ["functions/api/backup.js", "copyLocked", "A locked cloud backup keeps no unlocked safety copy (backup.js)"],
   ["src/tc-perslock.js", "function pwWeak(", "Password lock: a new password must be strong (8+, not only numbers)"],
+  ["functions/api/_loginotp.js", "allowNewPhone", "Every account with a phone: a new phone needs the e-mailed code (or the admin's one-time OK)"],
+  ["functions/api/auth.js", "admin_allow_new_phone", "Admin lets ONE new phone in for 24 h after checking the person"],
+  ["functions/api/auth.js", "owner_phone_only", "Admin login only from the app owner's trusted phone"],
+  ["functions/api/_devauth.js", "ALWAYS enforced now", "Device check always ON (no soft mode)"],
+  ["functions/api/backup.js", "tooFast", "Cloud backup: at most 8 uploads a minute"],
+  ["functions/api/partners.js", "pwCheck(", "Portal password stored as salted PBKDF2"],
+  ["worker.js", "Content-Security-Policy", "Security headers on Worker answers; CORS only for travelconnect.dev"],
+  ["_headers", "frame-ancestors 'none'", "Security headers (CSP, HSTS, nosniff) on every static file"],
+  [".assetsignore", "functions", "Server code, database layout and build files are never public files"],
+  ["src/directory.js", "tcAllowNewPhone", "Admin users list: Allow new phone; no new Function (CSP)"],
+  ["src/tc-backup.js", "addEventListener(\"online\"", "Failed automatic backup retried when online / app opened"],
+  ["src/tc-perslock.js", "pwMeta(", "Password lock: old weak passwords get a change-it note"],
+  ["src/tc-acctsec.js", "already used on another phone", "New-phone login refused: clear message for every account"],
 ];
 
 /* ---------- helpers ---------- */
