@@ -27,13 +27,25 @@
   if(url.charAt(0)==="/") return /^\/api\//.test(url);
   try{ var u=new URL(url,location.href); return u.origin===location.origin&&/^\/api\//.test(u.pathname); }catch(e){ return false; }
  }
+ /* admin token: a GET /api address with ?token=<admin token> sends it in the X-TC-Admin header instead (2026-11-29 pre-audit), so the
+    token is not kept in the address, browser history or request logs; worker.js puts it back for the endpoint */
+ function moveAdminToken(url,init){
+  try{
+   if((init&&init.method&&String(init.method).toUpperCase()!=="GET")||url.indexOf("token=")<0) return null;
+   var t=sessionStorage.getItem("tc_admin_token"); if(!t) return null;
+   var u=new URL(url,location.href); if(u.searchParams.get("token")!==t) return null;
+   u.searchParams.delete("token");
+   return {url:(url.charAt(0)==="/"?u.pathname+u.search:u.toString()),t:t};
+  }catch(e){ return null; }
+ }
  if(typeof of==="function") window.fetch=function(input,init){
   try{
    var url=typeof input==="string"?input:(input&&input.url)||"";
-   var who=isApi(url)?me():null;
-   if(who){
+   var api=isApi(url), who=api?me():null, mv=(api&&typeof input==="string")?moveAdminToken(url,init):null;
+   if(who||mv){
     var h=new Headers((init&&init.headers)||(typeof input!=="string"&&input&&input.headers)||undefined);
-    h.set("X-TC-Mobile",who.m); h.set("X-TC-Device",who.d);
+    if(who){ h.set("X-TC-Mobile",who.m); h.set("X-TC-Device",who.d); }
+    if(mv){ h.set("X-TC-Admin",mv.t); input=mv.url; }
     init=Object.assign({},init||{},{headers:h});
    }
   }catch(e){}
