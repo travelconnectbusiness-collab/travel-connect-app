@@ -117,8 +117,22 @@
    return o&&o.action==="login"?o:null;
   }catch(e){ return null; }
  }
+ /* admin password window (core.js verifyAdmin shows "Incorrect password." for every refusal): name the real reason (2026-11-29) */
+ function isAdminLogin(input,init){
+  try{ var url=typeof input==="string"?input:(input&&input.url)||""; var raw=init&&typeof init.body==="string"?init.body:"";
+   return url.indexOf("/api/auth")>=0&&raw.indexOf('"admin_login"')>=0; }catch(e){ return false; }
+ }
+ function adminWhy(res){
+  if(res.status!==403&&res.status!==429) return;
+  res.clone().json().then(function(j){
+   var t=j&&j.error==="owner_phone_only"?B("Admin login works only on the app owner's own phone, logged in to the owner's account.","അഡ്മിൻ ലോഗിൻ ആപ്പ് ഉടമയുടെ അക്കൗണ്ടിൽ ലോഗിൻ ചെയ്ത സ്വന്തം ഫോണിൽ മാത്രമേ പറ്റൂ.")
+    :j&&j.error==="too_many_attempts"?B("Too many wrong tries - wait 15 minutes.","തെറ്റായ ശ്രമങ്ങൾ കൂടുതലായി - 15 മിനിറ്റ് കാത്തിരിക്കുക."):"";
+   if(t) setTimeout(function(){ var e=$("apErr"); if(e) e.textContent=t; },60);
+  }).catch(function(){});
+ }
  if(typeof of==="function") window.fetch=function(input,init){
   var p=of.apply(this,arguments), lo=isLogin(input,init);
+  if(!lo&&isAdminLogin(input,init)){ p.then(adminWhy).catch(function(){}); return p; }
   if(!lo) return p;
   var self=this;
   return p.then(function(res){
@@ -126,7 +140,7 @@
    if(res.status!==403) return res;
    return res.clone().json().then(function(j){
     if(j&&j.error==="verify_email_first"&&$("loginName")){
-     setTimeout(function(){ var e=$("loginError"); if(e) e.textContent=B("This account keeps a shop book. To log in on a new phone, first verify the e-mail on the phone that is already logged in (Menu > Security), then log in here.","ഈ അക്കൗണ്ടിൽ ഷോപ്പ് ബുക്ക് ഉണ്ട്. പുതിയ ഫോണിൽ ലോഗിൻ ചെയ്യാൻ, ആദ്യം ഇപ്പോൾ ലോഗിൻ ആയിരിക്കുന്ന ഫോണിൽ ഇമെയിൽ വെരിഫൈ ചെയ്യുക (Menu > Security), എന്നിട്ട് ഇവിടെ ലോഗിൻ ചെയ്യുക."); },30);
+     setTimeout(function(){ var e=$("loginError"); if(e) e.textContent=B("This account is already used on another phone. To log in on a new phone, first verify your e-mail on that phone (Menu > Security) - then this phone gets a code by e-mail. Lost that phone before verifying? Contact Travel Connect.","ഈ അക്കൗണ്ട് മറ്റൊരു ഫോണിൽ ഉപയോഗിക്കുന്നുണ്ട്. പുതിയ ഫോണിൽ ലോഗിൻ ചെയ്യാൻ ആദ്യം ആ ഫോണിൽ ഇമെയിൽ വെരിഫൈ ചെയ്യുക (Menu > Security) - അപ്പോൾ ഈ ഫോണിന് ഇമെയിലിൽ കോഡ് വരും. വെരിഫൈ ചെയ്യുന്നതിന് മുമ്പ് ആ ഫോൺ നഷ്ടപ്പെട്ടെങ്കിൽ Travel Connect-നെ ബന്ധപ്പെടുക."); },30);
      return res;
     }
     if(!j||j.error!=="otp_required"||!$("loginName")) return res;
