@@ -834,6 +834,7 @@ const MARKERS = [
   ["src/tc-backup.js", "addEventListener(\"online\"", "Failed automatic backup retried when online / app opened"],
   ["src/tc-perslock.js", "pwMeta(", "Password lock: old weak passwords get a change-it note"],
   ["src/tc-acctsec.js", "already used on another phone", "New-phone login refused: clear message for every account"],
+  ["index.html", "/src/tc-devhdr.js", "Device headers load before every other app script (device check is always on)"],
 ];
 
 /* ---------- helpers ---------- */
