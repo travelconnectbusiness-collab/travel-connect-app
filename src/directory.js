@@ -84,8 +84,11 @@ function tcHandleToggleClick(id){
  if(labelEl){ labelEl.textContent=newChecked?tcT("available_now"):(savedLabel?tcT(savedLabel):tcT("mark_as_active")); labelEl.style.color=newChecked?"#1c6b2c":"#172536"; }
  if(subEl) subEl.textContent=newChecked?tcT("available_sub_on"):tcT("available_sub_off");
  try{
-  const fn=new Function("checked",row.dataset.onchange);
-  fn(newChecked);
+  /* no new Function / eval (2026-11-29: the page now has a Content-Security-Policy without 'unsafe-eval'): the toggle's own handler text
+     runs as an inline handler of a throw-away element, which the policy allows like every onclick in the app */
+  const tmp=document.createElement("span");
+  tmp.setAttribute("onclick","(function(checked){"+String(row.dataset.onchange||"")+"\n})("+(newChecked?"true":"false")+")");
+  tmp.click();
  }catch(e){}
 }
 
@@ -2123,6 +2126,7 @@ function tcUserRowHtml(u){
    <button onclick="tcOpenAdminEditUser('${esc(u.mobile)}')">Edit Name</button>
    <button class="${u.blocked?"primary":"danger"}" onclick="tcToggleUserBlock('${esc(u.mobile)}',${!u.blocked})">${u.blocked?"Unblock":"Block"}</button>
    <button class="danger" onclick="tcDeleteUserRecord('${esc(u.mobile)}')">Delete</button>
+   <button onclick="tcAllowNewPhone('${esc(u.mobile)}')">Allow new phone</button>
   </div>
  </div>`;
 }
@@ -2156,6 +2160,17 @@ async function tcToggleUserBlock(mobile,blocked){
   const data=await res.json();
   if(!data.ok){ toast("Could not update - try again."); return; }
   toast(blocked?"User blocked":"User unblocked"); tcRenderAllUsersAdmin();
+ }catch(e){ toast("Network error"); }
+}
+/* 2026-11-29: an account whose only phone was lost before an e-mail was verified can not log in on a new phone any more.
+   Only after making sure it is really that person (call the number, ask details only the owner knows), let ONE new phone in for 24 hours. */
+async function tcAllowNewPhone(mobile){
+ if(!confirm("Allow ONE new phone to log in to "+mobile+" within 24 hours?\n\nDo this only after you have made sure it is really the owner of this number - anybody who logs in with this number in the next 24 hours gets the account.")) return;
+ try{
+  const res=await fetch("/api/auth",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"admin_allow_new_phone",mobile,token:adminToken()})});
+  const data=await res.json();
+  if(!data.ok){ toast("Could not allow - try again."); return; }
+  toast("One new phone may log in within 24 hours");
  }catch(e){ toast("Network error"); }
 }
 async function tcDeleteUserRecord(mobile){
