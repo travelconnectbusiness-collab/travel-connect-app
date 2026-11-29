@@ -169,6 +169,48 @@ async function handleApi(request, env, url, ctx) {
   return null;
 }
 
+/* SECURITY HEADERS (2026-11-29 security audit). Every page and file gets them:
+   - Content-Security-Policy: scripts only from this site and cdnjs.cloudflare.com (jsPDF, html2canvas, qrcode); no plugins; no other site may
+     frame the app (clickjacking); <base> and form targets stay on this site. 'unsafe-inline' is needed because the screens use onclick="..."
+     attributes; there is NO 'unsafe-eval' (directory.js no longer uses new Function). Pictures, map frames and fetches may use any https site
+     (OpenStreetMap / Google Maps / wa.me / Nominatim / OSRM) but never plain http.
+   - Strict-Transport-Security: browsers use https only for a year; nosniff; no referrer path to other sites; no framing (old browsers).
+   CSP_OFF = true switches the policy off in one line if a screen ever breaks because of it (then fix the screen and switch it back). */
+const CSP_OFF = false;
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' https:",
+  "frame-src https:",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "upgrade-insecure-requests",
+].join("; ");
+function secure(res) {
+  const r = new Response(res.body, res);
+  if (!CSP_OFF) r.headers.set("Content-Security-Policy", CSP);
+  r.headers.set("Strict-Transport-Security", "max-age=31536000");
+  r.headers.set("X-Content-Type-Options", "nosniff");
+  r.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  r.headers.set("X-Frame-Options", "DENY");
+  return r;
+}
+/* CORS: only pages of travelconnect.dev itself (the app's own requests are same-origin and need nothing); the old "*" was for the
+   dropped Capacitor app. Another website can no longer read any /api answer from a visitor's browser. */
+const ORIGIN_OK = /^https:\/\/([a-z0-9-]+\.)?travelconnect\.dev$/;
+function corsOrigin(request) {
+  const o = request.headers.get("Origin") || "";
+  return ORIGIN_OK.test(o) ? o : "";
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -187,21 +229,26 @@ export default {
        this, since its own requests are genuinely same-origin. */
     if (url.pathname.startsWith("/api/")) {
       if (request.method === "OPTIONS") {
+        const o = corsOrigin(request);
         return new Response(null, {
           status: 204,
-          headers: {
-            "Access-Control-Allow-Origin": "*",
+          headers: o ? {
+            "Access-Control-Allow-Origin": o,
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type, X-TC-Mobile, X-TC-Device",
+            "Access-Control-Allow-Headers": "Content-Type, X-TC-Mobile, X-TC-Device, X-TC-Shop",
             "Access-Control-Max-Age": "86400",
-          },
+            "Vary": "Origin",
+          } : { "Vary": "Origin" },
         });
       }
       if (ctx && ctx.waitUntil) { ctx.waitUntil(maybeRunExpirySweep(env)); /* daily permit/insurance date check */ ctx.waitUntil(maybeRunDigestEvening(env)); /* evening: tomorrow's bookings */ ctx.waitUntil(maybeRunBillReminders(env)); /* morning: bill reminders of My Accounts */ }
       const apiRes = await handleApi(request, env, url, ctx);
       if (apiRes) {
         const withCors = new Response(apiRes.body, apiRes);
-        withCors.headers.set("Access-Control-Allow-Origin", "*");
+        const o = corsOrigin(request);
+        if (o) withCors.headers.set("Access-Control-Allow-Origin", o);
+        withCors.headers.set("Vary", "Origin");
+        withCors.headers.set("X-Content-Type-Options", "nosniff");
         return withCors;
       }
     }
@@ -231,12 +278,12 @@ export default {
 
     const res = await env.ASSETS.fetch(request);
     if (/\.(js|css|html)$/.test(url.pathname) || url.pathname === "/") {
-      const newRes = new Response(res.body, res);
+      const newRes = secure(res);
       newRes.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
       newRes.headers.set("Pragma", "no-cache");
       newRes.headers.set("Expires", "0");
       return newRes;
     }
-    return res;
+    return secure(res);
   },
 };
