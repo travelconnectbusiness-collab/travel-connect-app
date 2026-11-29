@@ -589,7 +589,7 @@ export async function onRequestPost({ request, env }) {
   if (action === "set_password") {
     const mobile = (body.mobile || "").trim();
     const password = (body.password || "").trim();
-    if (!mobile || !password || password.length < 4) {
+    if (!mobile || !password || password.length < 8) {   /* 8+ since 2026-11-29 (was 4) */
       return Response.json({ ok: false, error: "invalid_input" }, { status: 400 });
     }
     const row = await env.DB
