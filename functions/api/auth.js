@@ -1,7 +1,7 @@
 import { verifyAdminToken, createAdminSession } from "./_auth_helper.js";
 import { getFlag, setFlag } from "./_flags.js";
 import { softStats, forgetFlagCache, callerOf } from "./_devauth.js";
-import { verifiedEmailOf, loginGate, otpEnforcing, forgetOtpFlagCache, secLog, sendLoginCode, verifyLoginCode, securityInfo, revokeOthers, listDevices, removeDevice, admitDevice, otpStats, reminderStats, sendEmailReminder, ensureEmailColumns, emailLoginSend, emailLoginVerify, hasEmailProof, useEmailProof, accountByEmail, pinResetSend, pinResetVerify, sendEmailCode, verifyEmailCode, acceptEmailRisk } from "./_loginotp.js";
+import { allowNewPhone, verifiedEmailOf, loginGate, otpEnforcing, forgetOtpFlagCache, secLog, sendLoginCode, verifyLoginCode, securityInfo, revokeOthers, listDevices, removeDevice, admitDevice, otpStats, reminderStats, sendEmailReminder, ensureEmailColumns, emailLoginSend, emailLoginVerify, hasEmailProof, useEmailProof, accountByEmail, pinResetSend, pinResetVerify, sendEmailCode, verifyEmailCode, acceptEmailRisk } from "./_loginotp.js";
 
 
 /* ---------- BLOOD DONORS (optional, opt-in) ----------
@@ -162,7 +162,7 @@ export async function onRequestGet({ request, env }) {
     if (!(await verifyAdminToken(env, token))) {
       return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     }
-    return Response.json({ ok: true, enforce: await getFlag(env, "enforce_device_auth", false), soft: await softStats(env), otp_enforce: await otpEnforcing(env), otp: await otpStats(env), reminder: await reminderStats(env) });
+    return Response.json({ ok: true, enforce: true /* always on since 2026-11-29 (_devauth.js) */, soft: await softStats(env), otp_enforce: await otpEnforcing(env), otp: await otpStats(env), reminder: await reminderStats(env) });
   }
 
   if (action === "check") {
@@ -246,6 +246,16 @@ export async function onRequestPost({ request, env }) {
     const all = await env.DB.prepare("SELECT COUNT(*) AS c FROM admin_login_fail").first();
     if ((mine && mine.c >= 5) || (all && all.c >= 40)) {
       return Response.json({ ok: false, error: "too_many_attempts", retry_minutes: 15 }, { status: 429 });
+    }
+    /* 2026-11-29 SECURITY AUDIT: the admin password alone is not enough - the admin login must also come from a phone that is logged in
+       to the app owner's account and trusted (X-TC-Mobile / X-TC-Device, see _devauth.js). A leaked password is useless on any other phone. */
+    const ownerRowA = await env.DB.prepare("SELECT mobile FROM app_owner WHERE id=1").first();
+    if (ownerRowA && ownerRowA.mobile) {
+      const who = await callerOf(env, request);
+      if (!who.valid || who.mobile !== ownerRowA.mobile) {
+        await env.DB.prepare("INSERT INTO admin_login_fail (ip, at) VALUES (?,?)").bind(ip, now).run().catch(() => {});
+        return Response.json({ ok: false, error: "owner_phone_only" }, { status: 403 });
+      }
     }
     if (!(await adminPasswordOk(env, body.password))) {
       await env.DB.prepare("INSERT INTO admin_login_fail (ip, at) VALUES (?,?)").bind(ip, now).run().catch(() => {});
@@ -477,6 +487,17 @@ export async function onRequestPost({ request, env }) {
           .run();
       }
     }
+    return Response.json({ ok: true });
+  }
+
+  /* 2026-11-29: a person who lost the only phone of an account before verifying an e-mail can no longer log in on a new phone (_loginotp.js
+     loginGate). After checking who the person is, the admin lets ONE new phone in within 24 hours. */
+  if (action === "admin_allow_new_phone") {
+    if (!(await verifyAdminToken(env, body.token))) {
+      return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+    }
+    if (!body.mobile) return Response.json({ ok: false, error: "missing_mobile" }, { status: 400 });
+    await allowNewPhone(env, String(body.mobile), "admin");
     return Response.json({ ok: true });
   }
 
