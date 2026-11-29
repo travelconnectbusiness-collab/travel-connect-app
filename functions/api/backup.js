@@ -20,12 +20,25 @@
    { __enc:1, vault:{ salt, iter, iv, ct, ts, n } } - the WHOLE payload encrypted on the phone (AES-256-GCM, key from a password
    only that person knows). The server stores it as sent and cannot read it; "n" is only the record count for the status line.
    Rules: an encrypted backup over an encrypted one is refused when its count n is smaller (would_shrink, force=true overrides); a PLAIN backup never replaces an encrypted one unless force=true
-   (error locked_backup_exists) - so a freshly installed empty app cannot overwrite a locked backup by accident. */
+   (error locked_backup_exists) - so a freshly installed empty app cannot overwrite a locked backup by accident.
+   NO UNLOCKED COPY STAYS (2026-11-29, before the advert "not even Travel Connect can read your protected backup"): once a LOCKED backup is saved, the safety
+   copies prev.json / best.json are kept only if they are locked too - an unlocked one (made before the lock was switched on) is deleted, and an unlocked
+   latest is never moved into them. Every safety copy is now written with customMetadata enc "1" / "0". */
 
 /* The phone adds more lists to the backup (tc-livetrip.js: liveTrips; tc-accbook.js: accVehicles, accEntries; tc-enq.js: bookings).
    They are saved as sent; listing them here also counts them, so a smaller backup can never wipe a bigger one. */
 const LIST_KEYS = ["vehicles", "drivers", "customers", "enquiries", "quotes", "trips", "bills", "expenses", "liveTrips", "accVehicles", "accEntries", "bookings"];
 const MAX_BYTES = 8 * 1024 * 1024;
+
+/* is a stored safety copy locked? (metadata on copies written from 2026-11-29; an older copy is read once to find out) */
+async function copyLocked(env, key) {
+  const h = await env.FILES.head(key);
+  if (!h) return null;
+  const m = h.customMetadata && h.customMetadata.enc;
+  if (m === "1") return true;
+  if (m === "0") return false;
+  try { const o = await env.FILES.get(key); return o ? isEnc(JSON.parse(await o.text()).data) : null; } catch (e) { return false; }
+}
 
 async function authUser(env, mobile, device) {
   mobile = (mobile || "").trim();
@@ -127,11 +140,20 @@ export async function onRequestPost({ request, env }) {
       if (!body.force && !incoming.enc && !oldEnc && incoming.total < oldTotal) {
         return Response.json({ ok: false, error: "would_shrink", server_total: oldTotal, local_total: incoming.total }, { status: 409 });
       }
-      await env.FILES.put(base + "prev.json", oldText, { httpMetadata: { contentType: "application/json" } });
-      /* the biggest copy that ever got replaced by a smaller one stays as best.json (a second forced overwrite can not push it out of prev.json) */
-      if (incoming.total < oldTotal) await env.FILES.put(base + "best.json", oldText, { httpMetadata: { contentType: "application/json" } });
+      /* a locked backup never keeps an unlocked copy of the old one */
+      if (!(incoming.enc && !oldEnc)) {
+        const meta = { httpMetadata: { contentType: "application/json" }, customMetadata: { enc: oldEnc ? "1" : "0" } };
+        await env.FILES.put(base + "prev.json", oldText, meta);
+        /* the biggest copy that ever got replaced by a smaller one stays as best.json (a second forced overwrite can not push it out of prev.json) */
+        if (incoming.total < oldTotal) await env.FILES.put(base + "best.json", oldText, meta);
+      }
     }
-    await env.FILES.put(base + "latest.json", text, { httpMetadata: { contentType: "application/json" } });
+    if (incoming.enc) {
+      for (const k of ["prev.json", "best.json"]) {
+        if ((await copyLocked(env, base + k)) === false) await env.FILES.delete(base + k);
+      }
+    }
+    await env.FILES.put(base + "latest.json", text, { httpMetadata: { contentType: "application/json" }, customMetadata: { enc: incoming.enc ? "1" : "0" } });
     return Response.json({ ok: true, savedAt: JSON.parse(text).savedAt, total: incoming.total, counts: incoming.counts, enc: !!incoming.enc });
   }
 
