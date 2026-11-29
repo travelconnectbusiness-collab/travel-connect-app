@@ -835,6 +835,7 @@ const MARKERS = [
   ["src/tc-perslock.js", "pwMeta(", "Password lock: old weak passwords get a change-it note"],
   ["src/tc-acctsec.js", "already used on another phone", "New-phone login refused: clear message for every account"],
   ["index.html", "/src/tc-devhdr.js", "Device headers load before every other app script (device check is always on)"],
+  ["_headers", "Permissions-Policy", "Only camera, microphone and location may be asked for; other device features off"],
 ];
 
 /* ---------- helpers ---------- */
