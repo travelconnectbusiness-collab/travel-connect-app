@@ -180,7 +180,7 @@
      if(!got) return {ok:false,error:"locked_cancelled"};
      plain=got.r.o;
      if(!on()){      /* this phone now holds the key too: its own copies get locked from now on */
-      ls("tc_plm:"+m,JSON.stringify({salt:v.salt,iter:v.iter||ITER})); ls("tc_plk:"+m,b64(got.r.raw)); ls("tc_pls:"+m,null);
+      ls("tc_plm:"+m,JSON.stringify(pwMeta({salt:v.salt,iter:v.iter||ITER},got.pw))); ls("tc_plk:"+m,b64(got.r.raw)); ls("tc_pls:"+m,null);
       hide(); P.lock.fire("key",{});
      }
     }
@@ -237,6 +237,8 @@
   if(/^(.)\1+$/.test(l)||["password","password1","abcdefgh","qwertyui","qwerty123","abcd1234","iloveyou","travelconnect"].indexOf(l)>=0) return B("This password is too easy to guess - choose another","ഈ പാസ്‌വേഡ് എളുപ്പം ഊഹിക്കാം - മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക");
   return "";
  }
+ /* pw:2 in the lock meta = this phone knows the password meets the rules above; a password made before them gets a "change it" note in the card */
+ function pwMeta(o,pw){ if(pw&&!pwWeak(pw)) o.pw=2; return o; }
  var PWHINT=function(){ return '<div class="tpM">'+E(B("Use a strong password: at least 8 characters, letters and numbers together (not your mobile number or name).","ശക്തമായ പാസ്‌വേഡ് ഉപയോഗിക്കുക: കുറഞ്ഞത് 8 അക്ഷരം, അക്ഷരങ്ങളും അക്കങ്ങളും ചേർത്ത് (മൊബൈൽ നമ്പറോ പേരോ വേണ്ട)."))+'</div>'; };
  var WARN=function(){ return '<div class="tpNote" style="background:#fde8e6;color:#a12d2d">⚠ '+E(B("If you forget this password, NOBODY - not even us - can open your locked backups. Write it down somewhere safe. The accounts on this phone itself stay as they are.","ഈ പാസ്‌വേഡ് മറന്നാൽ ലോക്ക് ചെയ്ത ബാക്കപ്പുകൾ ആർക്കും - ഞങ്ങൾക്കും - തുറക്കാൻ പറ്റില്ല. സുരക്ഷിതമായ ഒരിടത്ത് എഴുതി വെക്കുക. ഈ ഫോണിലെ കണക്കുകൾക്ക് മാറ്റമില്ല."))+'</div>'; };
  window.tpLockAsk=function(){
@@ -255,7 +257,7 @@
   sheetErr(B("Locking ...","ലോക്ക് ചെയ്യുന്നു ..."));
   try{
    var salt=crypto.getRandomValues(new Uint8Array(16)), raw=await pbk(a,salt,ITER), m=me();
-   ls("tc_plm:"+m,JSON.stringify({salt:b64(salt),iter:ITER})); ls("tc_plk:"+m,b64(raw)); ls("tc_pls:"+m,null);
+   ls("tc_plm:"+m,JSON.stringify({salt:b64(salt),iter:ITER,pw:2})); ls("tc_plk:"+m,b64(raw)); ls("tc_pls:"+m,null);
    hide(); await seal(true); P.closeSheet(); P.refresh();
    say(B("Password lock is ON","പാസ്‌വേഡ് ലോക്ക് ഓൺ ആയി"));
    pushCloud(); P.lock.fire("on",{});
@@ -288,7 +290,7 @@
   if(a!==b){ sheetErr(B("The two passwords are not the same","രണ്ട് പാസ്‌വേഡും ഒരുപോലെ അല്ല")); return; }
   try{
    var salt=crypto.getRandomValues(new Uint8Array(16)), nr=await pbk(a,salt,ITER);
-   ls("tc_plm:"+m,JSON.stringify({salt:b64(salt),iter:ITER})); ls("tc_plk:"+m,b64(nr)); ls("tc_pls:"+m,null);
+   ls("tc_plm:"+m,JSON.stringify({salt:b64(salt),iter:ITER,pw:2})); ls("tc_plk:"+m,b64(nr)); ls("tc_pls:"+m,null);
    await seal(true); P.closeSheet(); P.refresh(); say(B("Password changed","പാസ്‌വേഡ് മാറ്റി")); pushCloud(); P.lock.fire("change",{oldRaw:raw});
   }catch(e){ sheetErr(B("Could not change - try again","മാറ്റാൻ പറ്റിയില്ല - വീണ്ടും ശ്രമിക്കുക")); }
  };
@@ -315,7 +317,7 @@
    say(B(add+" entries added - this phone keeps its own password","ചേർത്തത്: "+add+" എൻട്രികൾ - ഈ ഫോണിന്റെ പാസ്‌വേഡ് മാറിയിട്ടില്ല"));
    return;
   }
-  ls("tc_plm:"+m,JSON.stringify({salt:v.salt,iter:v.iter||ITER})); ls("tc_plk:"+m,b64(r.raw)); ls("tc_pla:"+m,String(v.ts||0)); ls("tc_pls:"+m,null); markApplied(v.id);
+  ls("tc_plm:"+m,JSON.stringify(pwMeta({salt:v.salt,iter:v.iter||ITER},pw))); ls("tc_plk:"+m,b64(r.raw)); ls("tc_pla:"+m,String(v.ts||0)); ls("tc_pls:"+m,null); markApplied(v.id);
   hide(); schedule(500); setTimeout(function(){ try{ autoOpen(); }catch(e){} },300); P.lock.fire("key",{});
   P.closeSheet(); P.refresh();
   say(B(add+" entries added - lock is ON for this phone","ചേർത്തത്: "+add+" എൻട്രികൾ - ഈ ഫോണിലും ലോക്ക് ഓൺ"));
@@ -386,7 +388,9 @@
   if(!sup()) return h+'<div class="tpM">'+E(B("This browser cannot lock with a password.","ഈ ബ്രൗസറിൽ പാസ്‌വേഡ് ലോക്ക് പറ്റില്ല."))+'</div></div>';
   if(s){
    h+='<div class="tpNote tpOkN">✅ '+E(B("ON - your accounts, your shop book, and (Plus / Premium / Platinum) your whole cloud backup - bills, trips, customers - are locked (AES-256). Only your password opens them.","ഓൺ - നിങ്ങളുടെ കണക്കുകളും ഷോപ്പ് ബുക്കും (Plus / Premium / Platinum പ്ലാനിൽ) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - ലോക്ക് ചെയ്തതാണ് (AES-256). നിങ്ങളുടെ പാസ്‌വേഡ് കൊണ്ട് മാത്രമേ തുറക്കൂ."))+'</div>'+
+    ((meta()||{}).pw!==2?'<div class="tpNote" style="background:#fff4e0;color:#8a5a00">⚠ '+E(B("This password was set before the stronger rules (8+ characters, letters and numbers). Please change it to a stronger one.","ഈ പാസ്‌വേഡ് പുതിയ നിയമങ്ങൾക്ക് (8+ അക്ഷരം, അക്ഷരങ്ങളും അക്കങ്ങളും) മുമ്പ് വച്ചതാണ്. ശക്തമായ ഒന്നിലേക്ക് മാറ്റുക."))+'</div>':'')+
     '<div class="tpM">'+E(B("A forgotten password cannot be recovered by anybody.","മറന്ന പാസ്‌വേഡ് ആർക്കും തിരിച്ചെടുക്കാൻ പറ്റില്ല."))+'</div>'+
+    '<div class="tpM">'+E(B("Shop book: entries saved before the lock may stay in the server's 7-day recovery history, then they are gone.","ഷോപ്പ് ബുക്ക്: ലോക്കിന് മുമ്പുള്ള എൻട്രികൾ സെർവറിന്റെ 7 ദിവസത്തെ റിക്കവറി ഹിസ്റ്ററിയിൽ ഉണ്ടാകാം, അതിനുശേഷം ഇല്ലാതാകും."))+'</div>'+
     '<button class="tpBtn g s" onclick="tpLockAskCur(\'change\')">'+E(B("Change password","പാസ്‌വേഡ് മാറ്റുക"))+'</button><button class="tpBtn r s" onclick="tpLockAskCur(\'off\')">'+E(B("Turn off","ഓഫ് ചെയ്യുക"))+'</button>';
   }else{
    h+='<div class="tpM">'+E(B("Optional. Lock your accounts, your shop book and - on Plus / Premium / Platinum - the whole cloud backup (bills, trips, customers) with ONE password only you know. Nobody else, not even us, can read them then.","ഓപ്ഷണൽ. നിങ്ങളുടെ കണക്കുകൾ, ഷോപ്പ് ബുക്ക്, (Plus / Premium / Platinum പ്ലാനിൽ) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - നിങ്ങൾക്ക് മാത്രം അറിയാവുന്ന ഒരൊറ്റ പാസ്‌വേഡ് കൊണ്ട് ലോക്ക് ചെയ്യാം. അപ്പോൾ മറ്റാർക്കും, ഞങ്ങൾക്കും, വായിക്കാൻ പറ്റില്ല."))+'</div>'+
