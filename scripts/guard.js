@@ -836,6 +836,10 @@ const MARKERS = [
   ["src/tc-acctsec.js", "already used on another phone", "New-phone login refused: clear message for every account"],
   ["index.html", "/src/tc-devhdr.js", "Device headers load before every other app script (device check is always on)"],
   ["_headers", "Permissions-Policy", "Only camera, microphone and location may be asked for; other device features off"],
+  ["functions/api/auth.js", "loginTooMany", "Login attempts limited (10 per mobile, 120 per address in 10 min)"],
+  ["worker.js", "X-TC-Admin", "Admin token sent in a header, not in the address"],
+  ["src/tc-devhdr.js", "moveAdminToken", "App moves the admin token from the address to the X-TC-Admin header"],
+  ["index.html", "integrity=\"sha", "Outside scripts (cdnjs) loaded only with an integrity hash (SRI)"],
 ];
 
 /* ---------- helpers ---------- */
