@@ -27,6 +27,14 @@
 
 /* The phone adds more lists to the backup (tc-livetrip.js: liveTrips; tc-accbook.js: accVehicles, accEntries; tc-enq.js: bookings).
    They are saved as sent; listing them here also counts them, so a smaller backup can never wipe a bigger one. */
+/* abuse guard (2026-11-29 audit): at most 8 uploads a minute per mobile in one server instance - the phone sends one every 25-90 s at most */
+const PUT_HITS = new Map();
+function tooFast(mobile) {
+  const now = Date.now(), a = (PUT_HITS.get(mobile) || []).filter((t) => now - t < 60000);
+  a.push(now); PUT_HITS.set(mobile, a);
+  if (PUT_HITS.size > 5000) PUT_HITS.clear();
+  return a.length > 8;
+}
 const LIST_KEYS = ["vehicles", "drivers", "customers", "enquiries", "quotes", "trips", "bills", "expenses", "liveTrips", "accVehicles", "accEntries", "bookings"];
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -116,6 +124,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (action === "put") {
+    if (tooFast(mobile)) return Response.json({ ok: false, error: "too_fast" }, { status: 429 });
     if (!body.data || typeof body.data !== "object") {
       return Response.json({ ok: false, error: "no_data" }, { status: 400 });
     }
