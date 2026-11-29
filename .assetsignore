@@ -1,0 +1,17 @@
+# Files that must NEVER be served as public files (2026-11-29 security audit).
+# The whole repo folder is the static-file folder (wrangler.toml: [assets] directory = "."), so without this list anybody could download
+# the server code, the database layout and the build files, e.g. travelconnect.dev/functions/api/auth.js. The Worker code is still
+# built and deployed from them - this list only keeps them out of the public files.
+.git
+.github
+.assetsignore
+functions
+scripts
+android-app
+node_modules
+worker.js
+wrangler.toml
+schema.sql
+README.md
+package.json
+package-lock.json
