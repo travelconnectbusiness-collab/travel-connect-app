@@ -229,6 +229,15 @@ export default {
        Android app while GET-based lookups (which don't trigger a
        preflight) worked fine. The web app itself is unaffected by any of
        this, since its own requests are genuinely same-origin. */
+    /* admin token out of the address (2026-11-29 pre-audit): the app now sends it in the X-TC-Admin header (tc-devhdr.js), so it no longer
+       lands in browser history or request logs. The endpoints still read ?token=, so it is put back into the URL here, inside the Worker. */
+    if (url.pathname.startsWith("/api/") && (request.method === "GET" || request.method === "HEAD")) {
+      const adm = request.headers.get("X-TC-Admin");
+      if (adm && !url.searchParams.has("token")) {
+        url.searchParams.set("token", adm.slice(0, 200));
+        request = new Request(url.toString(), request);
+      }
+    }
     if (url.pathname.startsWith("/api/")) {
       if (request.method === "OPTIONS") {
         const o = corsOrigin(request);
@@ -237,7 +246,7 @@ export default {
           headers: o ? {
             "Access-Control-Allow-Origin": o,
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type, X-TC-Mobile, X-TC-Device, X-TC-Shop",
+            "Access-Control-Allow-Headers": "Content-Type, X-TC-Mobile, X-TC-Device, X-TC-Shop, X-TC-Admin",
             "Access-Control-Max-Age": "86400",
             "Vary": "Origin",
           } : { "Vary": "Origin" },
