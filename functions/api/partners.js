@@ -32,6 +32,28 @@ function cleanPublicPhone(v) {
   return (raw.startsWith("+") ? "+" : "") + digits;
 }
 
+/* portal password (2026-11-29 security audit): stored as PBKDF2-SHA256 with a random salt ("p2$<rounds>$<salt hex>$<hash hex>"), so a copy of
+   the database does not reveal short passwords. An old plain SHA-256 hash still opens once and is replaced by the new form at that moment. */
+const PW_ROUNDS = 100000;
+const hex = (u) => [...new Uint8Array(u)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (h) => new Uint8Array((h.match(/../g) || []).map((x) => parseInt(x, 16)));
+async function pbkdf2Hex(password, salt, rounds) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: rounds, hash: "SHA-256" }, k, 256));
+}
+async function pwHash(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return "p2$" + PW_ROUNDS + "$" + hex(salt) + "$" + (await pbkdf2Hex(password, salt, PW_ROUNDS));
+}
+function sameHex(a, b) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+async function pwCheck(password, stored) {
+  stored = String(stored || "");
+  if (stored.startsWith("p2$")) {
+    const [, r, salt, h] = stored.split("$");
+    return sameHex(await pbkdf2Hex(password, unhex(salt), parseInt(r, 10) || PW_ROUNDS), h || "");
+  }
+  return sameHex(await sha256Hex(password), stored);
+}
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -578,7 +600,7 @@ export async function onRequestPost({ request, env }) {
       return Response.json({ ok: false, error: "unauthorized" }, { status: 403 });
     }
     { const deny = await deviceCheck(env, request, "partners.set_password", [mobile]); if (deny) return deny; }
-    const hash = await sha256Hex(password);
+    const hash = await pwHash(password);
     await env.DB
       .prepare("UPDATE travel_partners SET portal_password_hash=? WHERE id=?")
       .bind(hash, body.partner_id)
@@ -600,9 +622,11 @@ export async function onRequestPost({ request, env }) {
     if (!row || !row.verified || !row.portal_password_hash) {
       return Response.json({ ok: false, error: "not_available" }, { status: 403 });
     }
-    const hash = await sha256Hex(password);
-    if (hash !== row.portal_password_hash) {
+    if (!(await pwCheck(password, row.portal_password_hash))) {
       return Response.json({ ok: false, error: "wrong_password" }, { status: 401 });
+    }
+    if (!String(row.portal_password_hash).startsWith("p2$")) {
+      try { await env.DB.prepare("UPDATE travel_partners SET portal_password_hash=? WHERE id=?").bind(await pwHash(password), body.partner_id).run(); } catch (e) {}
     }
     return Response.json({ ok: true });
   }
