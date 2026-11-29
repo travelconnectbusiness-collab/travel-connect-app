@@ -201,6 +201,8 @@ function secure(res) {
   r.headers.set("X-Content-Type-Options", "nosniff");
   r.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   r.headers.set("X-Frame-Options", "DENY");
+  /* Permissions-Policy (2026-11-29, securityheaders.com): only this site may ask for the camera, microphone (voice button) and location; everything else is off */
+  r.headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()");
   return r;
 }
 /* CORS: only pages of travelconnect.dev itself (the app's own requests are same-origin and need nothing); the old "*" was for the
