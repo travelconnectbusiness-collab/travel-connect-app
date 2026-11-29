@@ -119,7 +119,7 @@
   window.save=function(){ var r=os.apply(this,arguments); try{ if(on()) schedule(3000); }catch(e){} return r; };
  })();
 
- /* ---------- CLOUD BACKUP of everything (Premium owners): the WHOLE payload of tc-backup.js is encrypted on the phone ----------
+ /* ---------- CLOUD BACKUP of everything (Plus / Premium / Platinum - whoever tc-backup.js lets back up): the WHOLE payload of tc-backup.js is encrypted on the phone ----------
     Server (backup.js): accepts { __enc:1, vault:{salt,iter,iv,ct,ts,n} } as it is and never lets a plain backup replace it (locked_backup_exists).
     tcBkPayload() is wrapped (sync) - it hands out the last sealed blob; tcBackupNow() is wrapped (async) - it seals first; with the lock ON a plain payload is never sent
     (if the blob is not ready the payload function throws and the backup simply does not run). tcBkCall("get") is wrapped: an encrypted answer is opened with this phone's key
@@ -228,19 +228,29 @@
  /* ---------- sheets ---------- */
  function pwField(id,label){ return '<label class="tpL">'+E(label)+'<input id="'+id+'" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'; }
  function sheetErr(t){ var e=$("tplErr"); if(e) e.textContent=t||""; }
+ /* a NEW password must be hard to guess (owner 2026-11-29, before advertising "not even Travel Connect can read it"): at least 8 characters, not only numbers,
+    not one character repeated, not a well-known one. An old 6-character password keeps working; the rule applies when one is set or changed. */
+ function pwWeak(a){
+  var l=String(a||"").toLowerCase();
+  if(l.length<8) return B("Password needs at least 8 characters","പാസ്‌വേഡിന് കുറഞ്ഞത് 8 അക്ഷരം വേണം");
+  if(/^\d+$/.test(l)) return B("Use letters too - a password of only numbers is easy to guess","അക്ഷരങ്ങളും ചേർക്കുക - അക്കങ്ങൾ മാത്രമുള്ള പാസ്‌വേഡ് എളുപ്പം ഊഹിക്കാം");
+  if(/^(.)\1+$/.test(l)||["password","password1","abcdefgh","qwertyui","qwerty123","abcd1234","iloveyou","travelconnect"].indexOf(l)>=0) return B("This password is too easy to guess - choose another","ഈ പാസ്‌വേഡ് എളുപ്പം ഊഹിക്കാം - മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക");
+  return "";
+ }
+ var PWHINT=function(){ return '<div class="tpM">'+E(B("Use a strong password: at least 8 characters, letters and numbers together (not your mobile number or name).","ശക്തമായ പാസ്‌വേഡ് ഉപയോഗിക്കുക: കുറഞ്ഞത് 8 അക്ഷരം, അക്ഷരങ്ങളും അക്കങ്ങളും ചേർത്ത് (മൊബൈൽ നമ്പറോ പേരോ വേണ്ട)."))+'</div>'; };
  var WARN=function(){ return '<div class="tpNote" style="background:#fde8e6;color:#a12d2d">⚠ '+E(B("If you forget this password, NOBODY - not even us - can open your locked backups. Write it down somewhere safe. The accounts on this phone itself stay as they are.","ഈ പാസ്‌വേഡ് മറന്നാൽ ലോക്ക് ചെയ്ത ബാക്കപ്പുകൾ ആർക്കും - ഞങ്ങൾക്കും - തുറക്കാൻ പറ്റില്ല. സുരക്ഷിതമായ ഒരിടത്ത് എഴുതി വെക്കുക. ഈ ഫോണിലെ കണക്കുകൾക്ക് മാറ്റമില്ല."))+'</div>'; };
  window.tpLockAsk=function(){
   if(!sup()){ say(B("This browser cannot lock with a password","ഈ ബ്രൗസറിൽ പാസ്‌വേഡ് ലോക്ക് പറ്റില്ല")); return; }
   P.sheet('<h3>🔒 '+E(B("Password lock","പാസ്‌വേഡ് ലോക്ക്"))+'</h3>'+
    '<div class="tpM">'+E(B("Your accounts in the cloud backup and in backup files will be locked (AES-256). Only this password opens them.","ക്ലൗഡ് ബാക്കപ്പിലും ബാക്കപ്പ് ഫയലിലും ഉള്ള നിങ്ങളുടെ കണക്കുകൾ ലോക്ക് ചെയ്യും (AES-256). ഈ പാസ്‌വേഡ് കൊണ്ട് മാത്രമേ തുറക്കൂ."))+'</div>'+
-   pwField("tplP1",B("New password (at least 6 characters)","പുതിയ പാസ്‌വേഡ് (കുറഞ്ഞത് 6 അക്ഷരം)"))+pwField("tplP2",B("Type it again","ഒന്നുകൂടി ടൈപ്പ് ചെയ്യുക"))+WARN()+
+   pwField("tplP1",B("New password (at least 8 characters)","പുതിയ പാസ്‌വേഡ് (കുറഞ്ഞത് 8 അക്ഷരം)"))+pwField("tplP2",B("Type it again","ഒന്നുകൂടി ടൈപ്പ് ചെയ്യുക"))+PWHINT()+WARN()+
    '<div id="tplErr" class="tpM" style="color:#a12d2d;font-weight:700"></div>'+
    '<button class="tpBtn" onclick="tpLockSet()">🔒 '+E(B("Turn on lock","ലോക്ക് ഓൺ ചെയ്യുക"))+'</button><button class="tpBtn g" onclick="tpCloseSheet()">'+E(B("Cancel","വേണ്ട"))+'</button>');
  };
  window.tpCloseSheet=function(){ P.closeSheet(); };
  window.tpLockSet=async function(){
   var a=($("tplP1")||{}).value||"", b=($("tplP2")||{}).value||"";
-  if(a.length<6){ sheetErr(B("Password needs at least 6 characters","പാസ്‌വേഡിന് കുറഞ്ഞത് 6 അക്ഷരം വേണം")); return; }
+  var wk=pwWeak(a); if(wk){ sheetErr(wk); return; }
   if(a!==b){ sheetErr(B("The two passwords are not the same","രണ്ട് പാസ്‌വേഡും ഒരുപോലെ അല്ല")); return; }
   sheetErr(B("Locking ...","ലോക്ക് ചെയ്യുന്നു ..."));
   try{
@@ -256,7 +266,7 @@
   var change=what==="change";
   P.sheet('<h3>🔒 '+E(change?B("Change password","പാസ്‌വേഡ് മാറ്റുക"):B("Turn off the lock","ലോക്ക് ഓഫ് ചെയ്യുക"))+'</h3>'+
    pwField("tplC",B("Current password","ഇപ്പോഴത്തെ പാസ്‌വേഡ്"))+
-   (change?pwField("tplP1",B("New password (at least 6 characters)","പുതിയ പാസ്‌വേഡ് (കുറഞ്ഞത് 6 അക്ഷരം)"))+pwField("tplP2",B("Type the new one again","പുതിയത് ഒന്നുകൂടി ടൈപ്പ് ചെയ്യുക"))+WARN():
+   (change?pwField("tplP1",B("New password (at least 8 characters)","പുതിയ പാസ്‌വേഡ് (കുറഞ്ഞത് 8 അക്ഷരം)"))+pwField("tplP2",B("Type the new one again","പുതിയത് ഒന്നുകൂടി ടൈപ്പ് ചെയ്യുക"))+PWHINT()+WARN():
     '<div class="tpNote">'+E(B("Your cloud backup and new backup files will be saved WITHOUT a lock again.","ക്ലൗഡ് ബാക്കപ്പും പുതിയ ബാക്കപ്പ് ഫയലുകളും വീണ്ടും ലോക്ക് ഇല്ലാതെ സേവ് ആകും."))+'</div>')+
    '<div id="tplErr" class="tpM" style="color:#a12d2d;font-weight:700"></div>'+
    '<button class="tpBtn'+(change?'':' r')+'" onclick="tpLockDoCur(\''+(change?"change":"off")+'\')">'+E(change?B("Change","മാറ്റുക"):B("Turn off","ഓഫ് ചെയ്യുക"))+'</button><button class="tpBtn g" onclick="tpCloseSheet()">'+E(B("Cancel","വേണ്ട"))+'</button>');
@@ -274,7 +284,7 @@
    P.closeSheet(); P.refresh(); say(B("Lock is OFF","ലോക്ക് ഓഫ് ആയി")); pushCloud(); P.lock.fire("off",{oldRaw:raw}); return;
   }
   var a=($("tplP1")||{}).value||"", b=($("tplP2")||{}).value||"";
-  if(a.length<6){ sheetErr(B("Password needs at least 6 characters","പാസ്‌വേഡിന് കുറഞ്ഞത് 6 അക്ഷരം വേണം")); return; }
+  var wk=pwWeak(a); if(wk){ sheetErr(wk); return; }
   if(a!==b){ sheetErr(B("The two passwords are not the same","രണ്ട് പാസ്‌വേഡും ഒരുപോലെ അല്ല")); return; }
   try{
    var salt=crypto.getRandomValues(new Uint8Array(16)), nr=await pbk(a,salt,ITER);
@@ -375,11 +385,11 @@
   var h='<div class="tpC" id="tplCard"><b>🔒 '+E(B("Password lock for backups","ബാക്കപ്പിന് പാസ്‌വേഡ് ലോക്ക്"))+'</b>';
   if(!sup()) return h+'<div class="tpM">'+E(B("This browser cannot lock with a password.","ഈ ബ്രൗസറിൽ പാസ്‌വേഡ് ലോക്ക് പറ്റില്ല."))+'</div></div>';
   if(s){
-   h+='<div class="tpNote tpOkN">✅ '+E(B("ON - your accounts, your shop book, and (Premium owners) your whole cloud backup - bills, trips, customers - are locked (AES-256). Only your password opens them.","ഓൺ - നിങ്ങളുടെ കണക്കുകളും ഷോപ്പ് ബുക്കും (Premium ഓണർമാർക്ക്) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - ലോക്ക് ചെയ്തതാണ് (AES-256). നിങ്ങളുടെ പാസ്‌വേഡ് കൊണ്ട് മാത്രമേ തുറക്കൂ."))+'</div>'+
+   h+='<div class="tpNote tpOkN">✅ '+E(B("ON - your accounts, your shop book, and (Plus / Premium / Platinum) your whole cloud backup - bills, trips, customers - are locked (AES-256). Only your password opens them.","ഓൺ - നിങ്ങളുടെ കണക്കുകളും ഷോപ്പ് ബുക്കും (Plus / Premium / Platinum പ്ലാനിൽ) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - ലോക്ക് ചെയ്തതാണ് (AES-256). നിങ്ങളുടെ പാസ്‌വേഡ് കൊണ്ട് മാത്രമേ തുറക്കൂ."))+'</div>'+
     '<div class="tpM">'+E(B("A forgotten password cannot be recovered by anybody.","മറന്ന പാസ്‌വേഡ് ആർക്കും തിരിച്ചെടുക്കാൻ പറ്റില്ല."))+'</div>'+
     '<button class="tpBtn g s" onclick="tpLockAskCur(\'change\')">'+E(B("Change password","പാസ്‌വേഡ് മാറ്റുക"))+'</button><button class="tpBtn r s" onclick="tpLockAskCur(\'off\')">'+E(B("Turn off","ഓഫ് ചെയ്യുക"))+'</button>';
   }else{
-   h+='<div class="tpM">'+E(B("Optional. Lock your accounts, your shop book and - for Premium owners - the whole cloud backup (bills, trips, customers) with ONE password only you know. Nobody else, not even us, can read them then.","ഓപ്ഷണൽ. നിങ്ങളുടെ കണക്കുകൾ, ഷോപ്പ് ബുക്ക്, (Premium ഓണർമാർക്ക്) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - നിങ്ങൾക്ക് മാത്രം അറിയാവുന്ന ഒരൊറ്റ പാസ്‌വേഡ് കൊണ്ട് ലോക്ക് ചെയ്യാം. അപ്പോൾ മറ്റാർക്കും, ഞങ്ങൾക്കും, വായിക്കാൻ പറ്റില്ല."))+'</div>'+
+   h+='<div class="tpM">'+E(B("Optional. Lock your accounts, your shop book and - on Plus / Premium / Platinum - the whole cloud backup (bills, trips, customers) with ONE password only you know. Nobody else, not even us, can read them then.","ഓപ്ഷണൽ. നിങ്ങളുടെ കണക്കുകൾ, ഷോപ്പ് ബുക്ക്, (Plus / Premium / Platinum പ്ലാനിൽ) ക്ലൗഡ് ബാക്കപ്പ് മുഴുവനും - ബില്ലുകൾ, ട്രിപ്പുകൾ, കസ്റ്റമർമാർ - നിങ്ങൾക്ക് മാത്രം അറിയാവുന്ന ഒരൊറ്റ പാസ്‌വേഡ് കൊണ്ട് ലോക്ക് ചെയ്യാം. അപ്പോൾ മറ്റാർക്കും, ഞങ്ങൾക്കും, വായിക്കാൻ പറ്റില്ല."))+'</div>'+
     '<button class="tpBtn" onclick="tpLockAsk()">🔒 '+E(B("Turn on password lock","പാസ്‌വേഡ് ലോക്ക് ഓൺ ചെയ്യുക"))+'</button>';
   }
   return h+(P.lock.extra?P.lock.extra():"")+'</div>';
