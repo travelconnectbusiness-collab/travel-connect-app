@@ -194,19 +194,39 @@ export async function hasShopBook(env, mobile) {
   catch (e) { return false; }   /* the table does not exist yet: no book */
 }
 
-/* the decision used by login: need = true when a code is required (the caller decides soft / enforce).
-   hard = true: an account that keeps a shop book can never be entered from a new phone on the mobile number alone:
-     - verified e-mail  -> the e-mailed code is required even when the "new-phone code" switch is OFF
-     - no verified e-mail -> block = true (the login is refused: verify the e-mail on the phone that is already logged in first) */
+/* the decision used by login: need = true when a code is required.
+   2026-11-29 SECURITY AUDIT (owner: "no security compromise of any kind"): until now only accounts with a shop book were closed to a
+   new phone; every other account (cloud backup of bills / customers / trips, business listing, chats) could be entered from ANY phone
+   with the mobile number and any name, because business numbers are public. Now EVERY account that already has a phone is closed:
+     - verified e-mail    -> a new phone needs the e-mailed code (hard: the "new-phone code" switch no longer matters)
+     - no verified e-mail -> block = true: verify the e-mail on the phone that is already logged in first
+     - a phone lost before the e-mail was verified: the ADMIN, after checking the person, lets ONE new phone in within 24 hours
+       (admin_allow_new_phone; table login_allow, used up by that login)
+   The first phone of an account and phones it already trusts are never asked. */
+async function useLoginAllow(env, mobile) {
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_allow (mobile TEXT PRIMARY KEY, until INTEGER NOT NULL, by TEXT, created_at TEXT)").run();
+    const r = await env.DB.prepare("DELETE FROM login_allow WHERE mobile=? AND until>? RETURNING mobile").bind(mobile, Date.now()).first();
+    return !!r;
+  } catch (e) { return false; }
+}
+export async function allowNewPhone(env, mobile, by) {
+  mobile = clean(mobile, 20);
+  if (!mobile) return false;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_allow (mobile TEXT PRIMARY KEY, until INTEGER NOT NULL, by TEXT, created_at TEXT)").run();
+  await env.DB.prepare("INSERT INTO login_allow (mobile, until, by, created_at) VALUES (?,?,?,?) ON CONFLICT(mobile) DO UPDATE SET until=excluded.until, by=excluded.by, created_at=excluded.created_at")
+    .bind(mobile, Date.now() + 24 * 3600 * 1000, clean(by, 40), new Date().toISOString()).run();
+  await secLog(env, mobile, "admin_allowed_new_phone", "");
+  return true;
+}
 export async function loginGate(env, mobile, device) {
   mobile = clean(mobile, 20);
-  const ve = await verifiedEmailOf(env, mobile);
-  const book = await hasShopBook(env, mobile);
-  if (!ve && !book) return { need: false };
   if ((await deviceCount(env, mobile)) === 0) return { need: false };   /* first phone of the account */
   if (device && (await deviceKnown(env, mobile, device))) return { need: false };
+  if (await useLoginAllow(env, mobile)) { await secLog(env, mobile, "new_phone_by_admin", ""); return { need: false }; }
+  const ve = await verifiedEmailOf(env, mobile);
   if (!ve) return { need: true, block: true, hard: true };
-  return { need: true, hard: book, hint: maskEmail(ve.email), email: ve.email };
+  return { need: true, hard: true, hint: maskEmail(ve.email), email: ve.email };
 }
 
 /* The shop book of an account WITHOUT a verified e-mail works only while ONE phone is logged in to it. A second phone (the owner's own
