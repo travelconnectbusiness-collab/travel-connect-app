@@ -50,11 +50,12 @@ export async function callerOf(env, request) {
   return v;
 }
 
+/* 2026-11-29 SECURITY AUDIT: the check is ALWAYS enforced now. In soft mode anybody who knew a mobile number could read that person's chats,
+   call log and trip history, edit the business, or subscribe to its notifications. Every phone of the app has sent the two headers for weeks
+   (tc-devhdr.js), and the login now lets a new phone in only with the e-mailed code (_loginotp.js loginGate), so a valid device really is the
+   owner's phone. The old switch (enforce_device_auth) is still stored but can no longer turn the check off. */
 export async function enforcing(env) {
-  if (Date.now() - flagAt < 20000) return flagVal;
-  flagVal = await getFlag(env, "enforce_device_auth", false);
-  flagAt = Date.now();
-  return flagVal;
+  return true;
 }
 export function forgetFlagCache() { flagAt = 0; }
 
