@@ -161,7 +161,7 @@
       :'<div class="muted" style="font-size:12.5px">✓ '+E((r.resolved_at||"").slice(0,10))+(r.note?' · '+E(r.note):"")+'</div>')+'</div>';
    };
    modal('<h3 style="margin:0 0 6px">'+E(B("Complaints (Grievance Officer)","പരാതികൾ (Grievance Officer)"))+'</h3>'+
-    '<p class="muted" style="font-size:13px">'+E(B("Resolve each within 15 days: reply to the person (call / WhatsApp / e-mail), fix the problem, then tap Resolved with a short note.","ഓരോന്നും 15 ദിവസത്തിനുള്ളിൽ പരിഹരിക്കുക: ആ ആളെ ബന്ധപ്പെടുക (വിളി / WhatsApp / ഇമെയിൽ), പ്രശ്നം തീർക്കുക, ചെറിയ കുറിപ്പോടെ 'പരിഹരിച്ചു' അമർത്തുക."))+'</p>'+
+    '<p class="muted" style="font-size:13px">'+E(B("Resolve each within 15 days: reply to the person (call / WhatsApp / e-mail), fix the problem, then tap Resolved and write a short reply - the person sees it in My complaints.","ഓരോന്നും 15 ദിവസത്തിനുള്ളിൽ പരിഹരിക്കുക: ആ ആളെ ബന്ധപ്പെടുക (വിളി / WhatsApp / ഇമെയിൽ), പ്രശ്നം തീർക്കുക, 'പരിഹരിച്ചു' അമർത്തി ചെറിയ മറുപടി എഴുതുക - അത് ആ ആൾക്ക് 'എന്റെ പരാതികൾ'-ൽ കാണാം."))+'</p>'+
     (pend.length?pend.map(one).join(""):'<p class="muted">'+E(B("No pending complaints","പുതിയ പരാതികൾ ഇല്ല"))+'</p>')+
     (done.length?'<div style="margin-top:12px;font-weight:800;font-size:12px;color:#0b6b78">'+E(B("RESOLVED (last 50)","പരിഹരിച്ചവ (അവസാന 50)"))+'</div>'+done.map(one).join(""):"")+
     '<div class="actions" style="margin-top:12px"><button onclick="closeModal();tcAdminHub()">'+E(B("Back","പിന്നോട്ട്"))+'</button></div>');
@@ -169,7 +169,7 @@
  };
  window.tcAdmGrvDone=function(id){
   var t=tok(); if(!t){ sessionEnded(); return; }
-  var note=prompt(B("What was done? (short note, kept with the complaint)","എന്ത് ചെയ്തു? (ചെറിയ കുറിപ്പ്)"),"");
+  var note=prompt(B("Reply to the person - what was done? (they will see this in My complaints and get a notification)","ആ ആൾക്കുള്ള മറുപടി - എന്ത് ചെയ്തു? (അവർക്ക് 'എന്റെ പരാതികൾ'-ൽ കാണാം, നോട്ടിഫിക്കേഷനും പോകും)"),"");
   if(note==null) return;
   post("/api/deletion?action=g_resolve",{token:t,id:id,note:note}).then(function(x){ if(x.s===401){ sessionEnded(); return; } window.tcAdmGrv(); });
  };
