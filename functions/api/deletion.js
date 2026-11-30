@@ -22,6 +22,8 @@
        The answer IS the acknowledgement (shown at once with a reference number). A phone that sends valid X-TC-Mobile / X-TC-Device
        headers is marked verified. 5 per network address per hour. The owner's phones get a push notification at once.
      POST ?action=g_list { token } / ?action=g_resolve { token, id, note } (admin) - the list with the days left of the 15, and Resolved.
+     POST ?action=g_mine { } (logged-in phone) or { ref, mobile } (web) - the person's own complaints, status and the reply;
+       when a complaint from the app is resolved, that person's phone gets a push.
      GET  ?action=g_count (the app owner's own trusted phone) -> { pending, oldest_days } - the owner's app shows a reminder.
    New deletion requests (in-app or web) also notify the owner's phones. */
 import { callerOf } from "./_devauth.js";
@@ -42,18 +44,23 @@ const cleanMobile = (v) => String(v == null ? "" : v).replace(/[^0-9+]/g, "").sl
 
 /* push to the app owner's phones (new complaint / deletion request) - never blocks the request */
 async function notifyOwner(env, title, body) {
-  if (!env.VAPID_PRIVATE_JWK) return;
   try {
     const o = await env.DB.prepare("SELECT mobile FROM app_owner WHERE id=1").first();
-    if (!o || !o.mobile) return;
-    const { results } = await env.DB.prepare("SELECT * FROM push_subscriptions WHERE mobile=?").bind(o.mobile).all();
+    if (o && o.mobile) await notifyMobile(env, o.mobile, title, body, "/");
+  } catch (e) { /* no owner / no table - nothing to send */ }
+}
+/* push to every phone of one mobile number (the owner, or the person whose complaint was answered) */
+async function notifyMobile(env, mobile, title, body, url) {
+  if (!env.VAPID_PRIVATE_JWK || !mobile) return;
+  try {
+    const { results } = await env.DB.prepare("SELECT * FROM push_subscriptions WHERE mobile=?").bind(String(mobile)).all();
     await Promise.all((results || []).map(async (sub) => {
       try {
-        const r = await sendWebPush(env, sub, { type: "message", title, body, tag: "tc-grievance", url: "/" });
+        const r = await sendWebPush(env, sub, { type: "message", title, body, tag: "tc-grievance", url });
         if (r && r.stale) await env.DB.prepare("DELETE FROM push_subscriptions WHERE endpoint=?").bind(sub.endpoint).run();
       } catch (e) { /* one phone failing never blocks the others */ }
     }));
-  } catch (e) { /* no owner / no table - nothing to send */ }
+  } catch (e) { /* no table - nothing to send */ }
 }
 const DAY = 86400000;
 function daysLeft(created) { return Math.max(0, 15 - Math.floor((Date.now() - Date.parse(created)) / DAY)); }
@@ -168,6 +175,26 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ ok: true, ref, resolve_by: new Date(now.getTime() + 15 * DAY).toISOString().slice(0, 10) });
   }
 
+  /* 2026-11-30 the person's own complaints with their status and the Grievance Officer's reply.
+     In the app (valid X-TC headers): the complaints sent from that logged-in number (verified ones only - nobody sees a complaint
+     someone else typed with their number). On the web: one complaint by reference number + the mobile number given with it,
+     10 look-ups per network address per hour. */
+  if (action === "g_mine") {
+    const pub = (r) => ({ ref: r.ref, category: r.category, message: r.message, created_at: r.created_at, status: r.status, resolved_at: r.resolved_at, reply: r.note || "",
+      resolve_by: new Date(Date.parse(r.created_at) + 15 * DAY).toISOString().slice(0, 10) });
+    const c = await callerOf(env, request);
+    if (c.valid && !body.ref) {
+      const { results } = await env.DB.prepare("SELECT * FROM grievances WHERE mobile=? AND verified=1 ORDER BY id DESC LIMIT 20").bind(c.mobile).all();
+      return Response.json({ ok: true, rows: (results || []).map(pub) });
+    }
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    if (!(await allowed(env, "grvq:" + ip, 10, 3600))) return Response.json({ ok: false, error: "slow_down" }, { status: 429 });
+    const ref = cut(body.ref, 20).toUpperCase(), mob = cleanMobile(body.mobile);
+    if (!ref || mob.replace(/\D/g, "").length < 10) return Response.json({ ok: false, error: "missing_fields" }, { status: 400 });
+    const r = await env.DB.prepare("SELECT * FROM grievances WHERE ref=? AND mobile=?").bind(ref, mob).first();
+    return Response.json({ ok: true, rows: r ? [pub(r)] : [] });
+  }
+
   if (!(await verifyAdminToken(env, body.token))) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
 
   if (action === "g_list") {
@@ -180,6 +207,9 @@ export async function onRequestPost({ request, env }) {
     const id = parseInt(body.id, 10);
     if (!id) return Response.json({ ok: false, error: "missing_id" }, { status: 400 });
     await env.DB.prepare("UPDATE grievances SET status='resolved', resolved_at=?, note=? WHERE id=?").bind(new Date().toISOString(), cut(body.note, 500), id).run();
+    /* the person is told on their phone (complaints sent from the logged-in app only) */
+    const g = await env.DB.prepare("SELECT ref, mobile, verified FROM grievances WHERE id=?").bind(id).first();
+    if (g && g.verified) await notifyMobile(env, g.mobile, "✔ Complaint " + g.ref + " resolved", cut(body.note, 120) || "Open Complaint / Grievance to see the reply", "/grievance.html");
     return Response.json({ ok: true });
   }
 
