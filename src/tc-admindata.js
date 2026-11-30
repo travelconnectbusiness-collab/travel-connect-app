@@ -220,11 +220,14 @@
    var app=$("app"), c=$("tcDelLink"), card=app&&app.querySelector(".container>.card");
    if(!u||(u.role!=="customer"&&location.hash!=="#previewcustomer")||!card||!card.querySelector('button[onclick*="activeboard"]')){ if(c&&c.parentNode&&!(card&&card.contains(c))) c.remove(); return; }
    if(!c){
-    c=document.createElement("div"); c.id="tcDelLink"; c.setAttribute("onclick","tcDelAsk()");
-    c.style.cssText="text-align:center;margin:22px 0 6px;font-size:12.5px;color:#6a7a87;text-decoration:underline;cursor:pointer";
+    c=document.createElement("div"); c.id="tcDelLink";
+    c.style.cssText="text-align:center;margin:22px 0 6px;font-size:12.5px;color:#6a7a87;line-height:2";
    }
-   var t=B("Request deletion of my data","എന്റെ ഡാറ്റ ഡിലീറ്റ് ചെയ്യാൻ അപേക്ഷ");
-   if(c.textContent!==t) c.textContent=t;
+   /* 2026-11-30: customers have no Menu, so the complaint form, Privacy Policy and Terms are reached from here too */
+   var lk=function(fn,t){ return '<span onclick="'+fn+'" style="text-decoration:underline;cursor:pointer;margin:0 7px;white-space:nowrap">'+E(t)+'</span>'; };
+   var h=(typeof tcOpenLegal==="function"?lk("tcOpenLegal('grievance')",B("Complaint / Grievance","പരാതി"))+lk("tcOpenLegal('privacy')",B("Privacy Policy","സ്വകാര്യതാ നയം"))+lk("tcOpenLegal('terms')",B("Terms of Use","നിബന്ധനകൾ"))+"<br>":"")+
+    lk("tcDelAsk()",B("Request deletion of my data","എന്റെ ഡാറ്റ ഡിലീറ്റ് ചെയ്യാൻ അപേക്ഷ"));
+   if(c.getAttribute("data-h")!==h){ c.innerHTML=h; c.setAttribute("data-h",h); }
    if(card.lastElementChild!==c) card.appendChild(c);
   }
   function later(){ clearTimeout(tm); tm=setTimeout(function(){ try{ place(); }catch(e){ if(window.console) console.error("tc-admindata link",e); } },200); }
