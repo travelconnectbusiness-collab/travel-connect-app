@@ -34,6 +34,7 @@ select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #c9d8e2;bo
 <div class="card">
 <h1>Complaint to the Grievance Officer</h1>
 <h1 style="font-size:19px">പരാതി പരിഹാര ഓഫീസർക്ക് പരാതി</h1>
+<p><a href="#mineCard" style="font-weight:700">My earlier complaints, status and replies ↓ · മുമ്പ് അയച്ച പരാതികൾ, നില, മറുപടി ↓</a></p>
 <p>For complaints about privacy, your data, your account, a listing or content, messages, trip requests, payments or misuse of Travel Connect. You get a reference number at once; we resolve complaints within 15 days.<br>
 സ്വകാര്യത, നിങ്ങളുടെ ഡാറ്റ, അക്കൗണ്ട്, ലിസ്റ്റിംഗ് / ഉള്ളടക്കം, സന്ദേശങ്ങൾ, ട്രിപ്പ് റിക്വസ്റ്റുകൾ, പണമടയ്ക്കൽ, ദുരുപയോഗം എന്നിവയെക്കുറിച്ചുള്ള പരാതികൾക്ക്. ഉടനെ ഒരു റഫറൻസ് നമ്പർ ലഭിക്കും; 15 ദിവസത്തിനുള്ളിൽ പരിഹരിക്കും.</p>
 <p class="muted">Grievance Officer: Navaneeth Krishnan U K, Mrithasanjeevani Group (Travel Connect) · <a href="mailto:travelconnect.business@gmail.com">travelconnect.business@gmail.com</a> (only if this form does not work). For a service given by a business listed in the app, please contact that business first. In an emergency call 112.<br>
@@ -59,6 +60,19 @@ select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #c9d8e2;bo
 </div>
 <div id="ok"></div>
 </div>
+
+<div class="card" id="mineCard">
+<h2 style="margin:0 0 4px;font-size:18px">My complaints · എന്റെ പരാതികൾ</h2>
+<p class="muted" style="margin:0 0 6px">Status and the Grievance Officer's reply. · പരാതിയുടെ നില, Grievance Officer-ന്റെ മറുപടി.</p>
+<div id="mine"><p class="muted">Loading… · ലോഡ് ചെയ്യുന്നു…</p></div>
+<button id="qOpen" type="button" style="background:#e8f1f5;color:#0b6b78;margin-top:8px;display:none">Check with a reference number · റഫറൻസ് നമ്പർ കൊണ്ട് നോക്കുക</button>
+<div id="qBox" style="display:none">
+<label for="qRef">Reference number · റഫറൻസ് നമ്പർ</label><input id="qRef" maxlength="20" placeholder="TC-261130-AB12" autocapitalize="characters">
+<label for="qMob">Mobile number given with it · അതിൽ നൽകിയ മൊബൈൽ നമ്പർ</label><input id="qMob" type="tel" inputmode="tel" maxlength="15">
+<button id="qGo" type="button">Check · നോക്കുക</button>
+<div id="qMsg" class="muted"></div>
+</div>
+</div>
 </div>
 <script>
 /* complaint to the Grievance Officer -> /api/deletion?action=grievance (2026-11-30). Opened inside the app (same site), the logged-in
@@ -79,12 +93,57 @@ select{width:100%;box-sizing:border-box;padding:11px;border:1px solid #c9d8e2;bo
    .then(function(x){
     if(x.j&&x.j.ok){
      $("form").style.display="none"; var ok=$("ok"); ok.style.display="block";
-     ok.innerHTML="<b>Complaint received · പരാതി ലഭിച്ചു</b><br>Reference · റഫറൻസ്: <b></b><br>We will resolve it by · പരിഹരിക്കുന്ന തീയതി: <b></b><br><span class=\"muted\">Keep the reference number. · റഫറൻസ് നമ്പർ സൂക്ഷിക്കുക.</span>";
+     ok.innerHTML="<b>Complaint received · പരാതി ലഭിച്ചു</b><br>Reference · റഫറൻസ്: <b></b><br>We will resolve it by · പരിഹരിക്കുന്ന തീയതി: <b></b><br><span class=\"muted\">You can see its status and our reply any time under My complaints below (in the app: Menu → Complaint / Grievance). · ഇതിന്റെ നിലയും മറുപടിയും എപ്പോൾ വേണമെങ്കിലും താഴെ 'എന്റെ പരാതികൾ'-ൽ കാണാം (ആപ്പിൽ: Menu → പരാതി / Grievance).</span>";
      var b=ok.querySelectorAll("b"); b[1].textContent=x.j.ref; b[2].textContent=x.j.resolve_by||"";
+     remember(x.j.ref,mob); loadMine();
     } else if(x.s===429){ say("Too many complaints from this network - please try later or e-mail us · പിന്നീട് ശ്രമിക്കുക അല്ലെങ്കിൽ ഇമെയിൽ ചെയ്യുക"); $("gSend").disabled=false; }
     else { say("Could not send - please check the details or e-mail us · അയക്കാൻ കഴിഞ്ഞില്ല - വിവരങ്ങൾ നോക്കുക അല്ലെങ്കിൽ ഇമെയിൽ ചെയ്യുക"); $("gSend").disabled=false; }
    },function(){ say("Network error - please try again · നെറ്റ്‌വർക്ക് പ്രശ്നം - വീണ്ടും ശ്രമിക്കുക"); $("gSend").disabled=false; });
  });
+ /* MY COMPLAINTS (2026-11-30): in the app the logged-in number's complaints come by themselves; on the web the complaints sent from this
+    browser are remembered (reference + mobile only) and anyone can look one up with its reference number + mobile number. */
+ var logged=!!hdr["X-TC-Device"], K="tc_grv_refs";
+ function saved(){ try{ var a=JSON.parse(localStorage.getItem(K)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+ function remember(ref,mob){ if(logged||!ref||mob.replace(/\D/g,"").length<10) return; var a=saved().filter(function(x){ return x.ref!==ref; }); a.unshift({ref:ref,mobile:mob}); try{ localStorage.setItem(K,JSON.stringify(a.slice(0,5))); }catch(e){} }
+ var CAT={privacy:"Privacy / data · സ്വകാര്യത",account:"Account · അക്കൗണ്ട്",content:"Listing / content · ലിസ്റ്റിംഗ്",messages:"Messages / trips · സന്ദേശം / ട്രിപ്പ്",payment:"Plan / payment · പ്ലാൻ / പണം",other:"Other · മറ്റുള്ളവ"};
+ function el(t,css,txt){ var e=document.createElement(t); if(css) e.style.cssText=css; if(txt!=null) e.textContent=txt; return e; }
+ function show(rows,box){
+  box.innerHTML="";
+  if(!rows.length){ box.appendChild(el("p","","No complaints yet · പരാതികൾ ഇല്ല")).className="muted"; return; }
+  rows.forEach(function(r){
+   var d=el("div","border-top:1px solid #e3eef3;padding:9px 0");
+   d.appendChild(el("b","",r.ref));
+   d.appendChild(el("div","font-size:12.5px;color:#5d6d7a",(r.created_at||"").slice(0,10)+" · "+(CAT[r.category]||r.category||"")));
+   d.appendChild(el("div","white-space:pre-wrap;font-size:14px;margin:3px 0;max-height:4.5em;overflow:hidden",r.message||""));
+   if(r.status==="pending") d.appendChild(el("div","font-weight:800;color:#b26a00","⏳ Pending - will be resolved by "+r.resolve_by+" · പരിഹരിക്കുന്നത് "+r.resolve_by+"-നകം"));
+   else {
+    d.appendChild(el("div","font-weight:800;color:#0b7a4b","✔ Resolved on "+(r.resolved_at||"").slice(0,10)+" · പരിഹരിച്ചു"));
+    if(r.reply) d.appendChild(el("div","background:#e7f6f2;border-radius:10px;padding:8px;margin-top:4px;white-space:pre-wrap","Reply · മറുപടി: "+r.reply));
+   }
+   box.appendChild(d);
+  });
+ }
+ function ask(body){ return fetch("/api/deletion?action=g_mine",{method:"POST",headers:hdr,body:JSON.stringify(body)}).then(function(r){ return r.json().then(function(j){ return {s:r.status,j:j}; }); }); }
+ function loadMine(){
+  var box=$("mine");
+  if(logged){ ask({}).then(function(x){ show((x.j&&x.j.rows)||[],box); },function(){ box.textContent="Network error · നെറ്റ്‌വർക്ക് പ്രശ്നം"; }); return; }
+  var a=saved(); if(!a.length){ show([],box); return; }
+  Promise.all(a.map(function(q){ return ask(q).then(function(x){ return (x.j&&x.j.rows)||[]; },function(){ return []; }); }))
+   .then(function(l){ show([].concat.apply([],l),box); });
+ }
+ $("qOpen").style.display="block";
+ $("qOpen").addEventListener("click",function(){ $("qBox").style.display="block"; $("qOpen").style.display="none"; });
+ $("qGo").addEventListener("click",function(){
+  var ref=$("qRef").value.trim().toUpperCase(), mob=$("qMob").value.replace(/[^0-9+]/g,"");
+  if(!ref||mob.replace(/\D/g,"").length<10){ $("qMsg").textContent="Give the reference number and the 10-digit mobile number · റഫറൻസ് നമ്പറും 10 അക്ക മൊബൈൽ നമ്പറും നൽകുക"; return; }
+  ask({ref:ref,mobile:mob}).then(function(x){
+   if(x.s===429){ $("qMsg").textContent="Too many tries - please try later · പിന്നീട് ശ്രമിക്കുക"; return; }
+   var rows=(x.j&&x.j.rows)||[];
+   if(!rows.length){ $("qMsg").textContent="Not found - check the reference and the number · കണ്ടെത്തിയില്ല - നമ്പറുകൾ നോക്കുക"; return; }
+   $("qMsg").textContent=""; show(rows,$("mine"));
+  },function(){ $("qMsg").textContent="Network error · നെറ്റ്‌വർക്ക് പ്രശ്നം"; });
+ });
+ loadMine();
  try{ if(window.top!==window.self){ document.querySelectorAll('a.btn[href="/"]').forEach(function(a){ a.style.display="none"; }); } }catch(e){}
 })();
 </script>
