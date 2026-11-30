@@ -192,5 +192,10 @@ Other customers never see your details. Your My Accounts entries stay on your ph
 <a class="btn" href="/">Open Travel Connect · ആപ്പ് തുറക്കൂ</a>
 <div class="muted">© Krishna Tours &amp; Travels, Valayam, Kerala</div>
 </div>
+<script>
+/* Opened inside the app (Menu > Privacy / Terms shows this page in a frame): the "Open Travel Connect" buttons would open a second copy of
+   the app inside the frame, so they are hidden there. Opened on its own (Play Store link, browser) the buttons stay. 2026-11-30 */
+try{ if(window.top!==window.self){ document.querySelectorAll('a.btn[href="/"]').forEach(function(a){ a.style.display="none"; }); } }catch(e){}
+</script>
 </body>
 </html>
