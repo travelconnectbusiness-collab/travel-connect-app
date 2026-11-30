@@ -66,12 +66,12 @@ window.tcShareCopy=function(){
 window.tcOpenLegal=function(kind){
  if(typeof modal!=="function") return;
  if(navigator.onLine===false){ say(bl("Needs internet","ഇന്റർനെറ്റ് വേണം")); return; }
- var terms=(kind==="terms");
- var file=terms?"/terms.html":"/privacy.html";
- var title=terms?bl("Terms of Use","ഉപയോഗ നിബന്ധനകൾ"):bl("Privacy Policy","സ്വകാര്യതാ നയം");
+ var terms=(kind==="terms"), grv=(kind==="grievance");   /* grievance: complaint form to the Grievance Officer (2026-11-30) */
+ var file=grv?"/grievance.html":terms?"/terms.html":"/privacy.html";
+ var title=grv?bl("Complaint (Grievance Officer)","പരാതി (Grievance Officer)"):terms?bl("Terms of Use","ഉപയോഗ നിബന്ധനകൾ"):bl("Privacy Policy","സ്വകാര്യതാ നയം");
  modal(
   '<div style="font-weight:800;color:#082b49;font-size:16px;margin-bottom:8px">'+esc(title)+'</div>'+
-  '<iframe src="'+file+(ml()?"#ml":"#en")+'" title="'+esc(title)+'" style="width:100%;height:62vh;border:1px solid #dce4ea;border-radius:10px;background:#fff"></iframe>'+
+  '<iframe src="'+file+(grv?"":(ml()?"#ml":"#en"))+'" title="'+esc(title)+'" style="width:100%;height:62vh;border:1px solid #dce4ea;border-radius:10px;background:#fff"></iframe>'+
   '<div class="actions"><button class="primary" onclick="closeModal()">'+bl("Close","അടയ്ക്കുക")+'</button></div>');
 };
 
@@ -88,6 +88,7 @@ function addToMenu(){
   tcMenuItem(ICON_SHARE,bl("Share this app","ആപ്പ് ഷെയർ ചെയ്യുക"),"closeModal();tcShareApp()")+
   tcMenuItem(ICON_SHIELD,bl("Privacy Policy","സ്വകാര്യതാ നയം"),"closeModal();tcOpenLegal('privacy')")+
   tcMenuItem(ICON_DOC,bl("Terms of Use","ഉപയോഗ നിബന്ധനകൾ"),"closeModal();tcOpenLegal('terms')")+
+  tcMenuItem(ICON_SHIELD,bl("Complaint / Grievance","പരാതി / Grievance"),"closeModal();tcOpenLegal('grievance')")+
   '</div>';
  reload.insertAdjacentHTML("beforebegin",html);
 }
