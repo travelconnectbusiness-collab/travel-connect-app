@@ -840,6 +840,8 @@ const MARKERS = [
   ["worker.js", "X-TC-Admin", "Admin token sent in a header, not in the address"],
   ["src/tc-devhdr.js", "moveAdminToken", "App moves the admin token from the address to the X-TC-Admin header"],
   ["index.html", "integrity=\"sha", "Outside scripts (cdnjs) loaded only with an integrity hash (SRI)"],
+  ["privacy.html", "window.top!==window.self", "Privacy page inside the app: no second app in the frame"],
+  ["terms.html", "window.top!==window.self", "Terms page inside the app: no second app in the frame"],
 ];
 
 /* ---------- helpers ---------- */
