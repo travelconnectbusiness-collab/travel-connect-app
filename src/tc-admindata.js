@@ -115,20 +115,80 @@
    var one=function(r){
     return '<div style="border-bottom:1px solid #e3eef3;padding:9px 0"><b>'+E(r.name||"-")+'</b> · '+E(r.mobile)+' <span class="muted">('+E(r.role||"")+')</span>'+
      '<div class="muted" style="font-size:12.5px">'+E((r.requested_at||"").slice(0,10))+(r.reason?' · '+E(r.reason):"")+(r.status!=="pending"?' · ✓ '+E((r.done_at||"").slice(0,10)):"")+'</div>'+
-     (r.status==="pending"?'<button style="margin-top:6px" onclick="tcAdmDelDone('+(+r.id)+')">✔ '+E(B("Deleted - mark Done","ഡിലീറ്റ് ചെയ്തു - Done"))+'</button>':"")+'</div>';
+     (r.status==="pending"?'<button class="danger" style="margin-top:6px" onclick="tcAdmErase('+(+r.id)+',\''+E(r.mobile)+'\')">🗑 '+E(B("Erase all data now","എല്ലാ ഡാറ്റയും ഇപ്പോൾ മായ്ക്കുക"))+'</button> <button style="margin-top:6px" onclick="tcAdmDelDone('+(+r.id)+')">✔ '+E(B("Mark Done only","Done മാത്രം"))+'</button>':"")+'</div>';
    };
    modal('<h3 style="margin:0 0 6px">'+E(B("Data deletion requests","ഡാറ്റ ഡിലീറ്റ് അപേക്ഷകൾ"))+'</h3>'+
-    '<p class="muted" style="font-size:13px">'+E(B("Delete the person's data yourself first, then tap Done.","ആദ്യം ആ ആളുടെ ഡാറ്റ കൈകൊണ്ട് ഡിലീറ്റ് ചെയ്യുക, എന്നിട്ട് Done അമർത്തുക."))+'</p>'+
+    '<p class="muted" style="font-size:13px">'+E(B("Erase all data now removes everything the server keeps for that number. Requests from the web page are NOT VERIFIED - call the number first.","ഇപ്പോൾ മായ്ക്കുക അമർത്തിയാൽ ആ നമ്പറിന്റെ സെർവറിലെ എല്ലാം പോകും. വെബ് പേജിൽ നിന്നുള്ള അപേക്ഷകൾ ഉറപ്പാക്കാത്തവയാണ് - ആദ്യം ആ നമ്പറിൽ വിളിക്കുക."))+'</p>'+
     (pend.length?pend.map(one).join(""):'<p class="muted">'+E(B("No pending requests","പുതിയ അപേക്ഷകൾ ഇല്ല"))+'</p>')+
     (done.length?'<div style="margin-top:12px;font-weight:800;font-size:12px;color:#0b6b78">'+E(B("DONE (last 50)","കഴിഞ്ഞവ (അവസാന 50)"))+'</div>'+done.map(one).join(""):"")+
     '<div class="actions" style="margin-top:12px"><button onclick="closeModal();tcAdminHub()">'+E(B("Back","പിന്നോട്ട്"))+'</button></div>');
   },function(){ say(B("Could not load","ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല")); });
+ };
+ /* 2026-11-30: erase everything the server keeps for the mobile (deletion.js eraseMobile). A request from the public page says NOT VERIFIED:
+    call the number first. The mobile must be typed again so a wrong row is not erased by a slip of the finger. */
+ window.tcAdmErase=function(id,mobile){
+  var t=tok(); if(!t){ sessionEnded(); return; }
+  var typed=prompt(B("This deletes ALL data of "+mobile+" on the server (account, businesses, photos, documents, chats, trips, shop book, cloud backup). It cannot be undone.\n\nIf the request came from the web page, call the number first.\n\nType the mobile number to confirm:","ഇത് "+mobile+" എന്ന നമ്പറിന്റെ സെർവറിലെ എല്ലാ ഡാറ്റയും (അക്കൗണ്ട്, ബിസിനസ്, ഫോട്ടോകൾ, രേഖകൾ, ചാറ്റുകൾ, ട്രിപ്പുകൾ, ഷോപ്പ് ബുക്ക്, ക്ലൗഡ് ബാക്കപ്പ്) മായ്ക്കും. തിരികെ കിട്ടില്ല.\n\nവെബ് പേജിൽ നിന്നുള്ള അപേക്ഷയാണെങ്കിൽ ആദ്യം ആ നമ്പറിൽ വിളിച്ച് ഉറപ്പാക്കുക.\n\nഉറപ്പിക്കാൻ മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്യുക:"));
+  if(typed==null) return;
+  if(String(typed).replace(/\D/g,"").slice(-10)!==String(mobile).replace(/\D/g,"").slice(-10)){ say(B("The number did not match - nothing was erased","നമ്പർ ശരിയായില്ല - ഒന്നും മായ്ച്ചില്ല")); return; }
+  post("/api/deletion?action=erase",{token:t,id:id,mobile:mobile}).then(function(x){
+   if(x.s===401){ sessionEnded(); return; }
+   if(!x.j||!x.j.ok){ say(B("Could not erase - try again","മായ്ക്കാൻ കഴിഞ്ഞില്ല - വീണ്ടും ശ്രമിക്കുക")); return; }
+   var c=x.j.counts||{}, n=0; Object.keys(c).forEach(function(k){ if(k!=="files"&&k!=="files_error") n+=(+c[k]||0); });
+   say(B("Erased: "+n+" records"+(c.files_error?" (files: try again)":""),"മായ്ച്ചു: "+n+" വരികൾ"+(c.files_error?" (ഫയലുകൾ: വീണ്ടും ശ്രമിക്കുക)":"")));
+   window.tcAdmDel();
+  });
  };
  window.tcAdmDelDone=function(id){
   var t=tok(); if(!t){ sessionEnded(); return; }
   if(!confirm(B("Mark this request as Done? (you have deleted the data)","ഈ അപേക്ഷ Done ആക്കട്ടേ? (ഡാറ്റ ഡിലീറ്റ് ചെയ്തു കഴിഞ്ഞു)"))) return;
   post("/api/deletion?action=done",{token:t,id:id}).then(function(x){ if(x.s===401){ sessionEnded(); return; } window.tcAdmDel(); });
  };
+ /* 2026-11-30 COMPLAINTS to the Grievance Officer (deletion.js grievance / g_list / g_resolve). Each pending one shows the days left of the
+    15 the law allows; the person already got a reference number (that was the acknowledgement). */
+ window.tcAdmGrv=function(){
+  var t=tok(); if(!t){ sessionEnded(); return; }
+  post("/api/deletion?action=g_list",{token:t}).then(function(x){
+   if(x.s===401){ sessionEnded(); return; }
+   var rows=(x.j&&x.j.rows)||[], pend=rows.filter(function(r){ return r.status==="pending"; }), done=rows.filter(function(r){ return r.status!=="pending"; });
+   var cats={privacy:B("Privacy / data","സ്വകാര്യത / ഡാറ്റ"),account:B("Account","അക്കൗണ്ട്"),content:B("Listing / content","ലിസ്റ്റിംഗ് / ഉള്ളടക്കം"),messages:B("Messages / trips","സന്ദേശം / ട്രിപ്പ്"),payment:B("Plan / payment","പ്ലാൻ / പണം"),other:B("Other","മറ്റുള്ളവ")};
+   var one=function(r){
+    var left=r.days_left, col=left==null?"#5d6d7a":left<=3?"#b42318":left<=7?"#b26a00":"#0b6b78";
+    return '<div style="border-bottom:1px solid #e3eef3;padding:9px 0"><b>'+E(r.ref)+'</b> · '+E(r.name||"-")+' · '+E(r.mobile||r.contact||"")+(r.verified?' ✓':' <span class="muted">('+E(B("not verified","ഉറപ്പാക്കാത്തത്"))+')</span>')+
+     '<div class="muted" style="font-size:12.5px">'+E((r.created_at||"").slice(0,10))+' · '+E(cats[r.category]||r.category||"")+(r.contact?' · '+E(r.contact):"")+'</div>'+
+     '<div style="white-space:pre-wrap;font-size:14px;margin:4px 0">'+E(r.message||"")+'</div>'+
+     (r.status==="pending"?'<div style="font-weight:800;color:'+col+'">'+E(B(left+" day(s) left of 15",left+" ദിവസം ബാക്കി (15-ൽ)"))+'</div><button style="margin-top:6px" onclick="tcAdmGrvDone('+(+r.id)+')">✔ '+E(B("Resolved","പരിഹരിച്ചു"))+'</button>'
+      :'<div class="muted" style="font-size:12.5px">✓ '+E((r.resolved_at||"").slice(0,10))+(r.note?' · '+E(r.note):"")+'</div>')+'</div>';
+   };
+   modal('<h3 style="margin:0 0 6px">'+E(B("Complaints (Grievance Officer)","പരാതികൾ (Grievance Officer)"))+'</h3>'+
+    '<p class="muted" style="font-size:13px">'+E(B("Resolve each within 15 days: reply to the person (call / WhatsApp / e-mail), fix the problem, then tap Resolved with a short note.","ഓരോന്നും 15 ദിവസത്തിനുള്ളിൽ പരിഹരിക്കുക: ആ ആളെ ബന്ധപ്പെടുക (വിളി / WhatsApp / ഇമെയിൽ), പ്രശ്നം തീർക്കുക, ചെറിയ കുറിപ്പോടെ 'പരിഹരിച്ചു' അമർത്തുക."))+'</p>'+
+    (pend.length?pend.map(one).join(""):'<p class="muted">'+E(B("No pending complaints","പുതിയ പരാതികൾ ഇല്ല"))+'</p>')+
+    (done.length?'<div style="margin-top:12px;font-weight:800;font-size:12px;color:#0b6b78">'+E(B("RESOLVED (last 50)","പരിഹരിച്ചവ (അവസാന 50)"))+'</div>'+done.map(one).join(""):"")+
+    '<div class="actions" style="margin-top:12px"><button onclick="closeModal();tcAdminHub()">'+E(B("Back","പിന്നോട്ട്"))+'</button></div>');
+  },function(){ say(B("Could not load","ലോഡ് ചെയ്യാൻ കഴിഞ്ഞില്ല")); });
+ };
+ window.tcAdmGrvDone=function(id){
+  var t=tok(); if(!t){ sessionEnded(); return; }
+  var note=prompt(B("What was done? (short note, kept with the complaint)","എന്ത് ചെയ്തു? (ചെറിയ കുറിപ്പ്)"),"");
+  if(note==null) return;
+  post("/api/deletion?action=g_resolve",{token:t,id:id,note:note}).then(function(x){ if(x.s===401){ sessionEnded(); return; } window.tcAdmGrv(); });
+ };
+ /* the app owner's own phone: a reminder when complaints or deletion requests wait (checked once, 10 s after the app opens) */
+ (function(){
+  function check(){
+   try{
+    var u=JSON.parse(localStorage.getItem("tc_user")||"null"); if(!u||!u.isAppOwner||navigator.onLine===false) return;
+    fetch("/api/deletion?action=g_count").then(function(r){ return r.ok?r.json():null; }).then(function(j){
+     if(!j||!j.ok) return;
+     var parts=[];
+     if(j.pending) parts.push(B(j.pending+" complaint(s), oldest "+j.oldest_days+" day(s) - resolve within 15 days",j.pending+" പരാതി, ഏറ്റവും പഴയത് "+j.oldest_days+" ദിവസം - 15 ദിവസത്തിനുള്ളിൽ പരിഹരിക്കുക"));
+     if(j.deletions) parts.push(B(j.deletions+" deletion request(s), oldest "+j.deletion_oldest_days+" day(s) - complete within 30 days",j.deletions+" ഡിലീറ്റ് അപേക്ഷ, ഏറ്റവും പഴയത് "+j.deletion_oldest_days+" ദിവസം - 30 ദിവസത്തിനുള്ളിൽ"));
+     if(parts.length) say("⚖ "+parts.join(" · ")+" · "+B("Admin → Data & privacy","Admin → ഡാറ്റ / സ്വകാര്യത"));
+    }).catch(function(){});
+   }catch(e){}
+  }
+  setTimeout(check,10000);
+ })();
  /* rows inside the Admin pop-up */
  function hubRows(){
   var body=$("modalBody"); if(!body||body.querySelector("#tcAdmData")) return;
@@ -141,7 +201,8 @@
   w.innerHTML='<div style="margin:12px 2px 0;font-size:11.5px;font-weight:800;letter-spacing:.8px;color:#0b6b78;text-transform:uppercase">'+E(B("Data & privacy","ഡാറ്റ / സ്വകാര്യത"))+'</div>'+
    tcMenuItem('<path d="M12 3v12"></path><polyline points="7 10 12 15 17 10"></polyline><path d="M4 19h16"></path>',E(B("Download backup (all data, no secrets)","ബാക്കപ്പ് ഡൗൺലോഡ് (എല്ലാ ഡാറ്റയും, രഹസ്യ വിവരങ്ങൾ ഇല്ലാതെ)")),"tcAdmBackup()")+
    '<div id="tcAdmBkStat" class="muted" style="font-size:12.5px;padding:0 2px"></div>'+
-   tcMenuItem('<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path>',E(B("Data deletion requests","ഡാറ്റ ഡിലീറ്റ് അപേക്ഷകൾ")),"tcAdmDel()");
+   tcMenuItem('<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path>',E(B("Data deletion requests","ഡാറ്റ ഡിലീറ്റ് അപേക്ഷകൾ")),"tcAdmDel()")+
+   tcMenuItem('<path d="M12 3l9 4-9 4-9-4 9-4z"></path><path d="M3 12l9 4 9-4"></path>',E(B("Complaints (Grievance Officer)","പരാതികൾ (Grievance Officer)")),"tcAdmGrv()");
   back.parentNode.insertBefore(w,back);
  }
  (function(){
