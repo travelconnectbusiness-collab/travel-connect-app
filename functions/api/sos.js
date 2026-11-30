@@ -1,5 +1,5 @@
 import { sendWebPush } from "./_webpush.js";
-import { deviceCheck } from "./_devauth.js";
+import { deviceCheck, deviceMust, callerOf } from "./_devauth.js";
 
 /* GET ?action=latest&since=<ISO timestamp> — returns any SOS alerts created after
    the given time, for other logged-in devices to poll and show an in-app alert for.
@@ -13,6 +13,10 @@ export async function onRequestGet({ request, env }) {
   if (action === "latest" || action === "history") {
     const deny = await deviceCheck(env, request, "sos.get", null);
     if (deny) return deny;
+    /* 2026-11-30: SOS is shared only inside the business network - a customer account gets an empty list (quietly, no error) */
+    const c = await callerOf(env, request);
+    const r = c.valid ? await env.DB.prepare("SELECT role FROM app_users WHERE mobile=?").bind(c.mobile).first() : null;
+    if (!r || r.role === "customer") return Response.json({ ok: true, alerts: [], alert: null });
   }
 
   if (action === "latest") {
@@ -72,11 +76,14 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ ok: true });
   }
 
-  /* only the phone logged in as the sender may raise an SOS in that name */
-  if (body.sender_mobile) {
-    const denyS = await deviceCheck(env, request, "sos.post", [String(body.sender_mobile)]);
-    if (denyS) return denyS;
-  }
+  /* only the phone logged in as the sender may raise an SOS in that name.
+     2026-11-30: ALWAYS checked (before, an SOS without sender_mobile skipped the check - anyone could push a nameless alert to every
+     business and use up the 30-per-hour limit so real ones were refused). SOS belongs to the business network: customer accounts
+     never had the button, and the server now refuses them too (matches the Privacy Policy). */
+  const denyS = await deviceMust(env, request, [String(body.sender_mobile || "")]);
+  if (denyS) return denyS;
+  const who = await env.DB.prepare("SELECT role FROM app_users WHERE mobile=?").bind(String(body.sender_mobile)).first();
+  if (!who || who.role === "customer") return Response.json({ ok: false, error: "business_only" }, { status: 403 });
   /* flood guard (always on): one sender max 5 alerts per hour, the whole app max 30 per hour - an SOS pushes a notification to every business owner */
   try {
     const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
