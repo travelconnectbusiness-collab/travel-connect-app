@@ -19,7 +19,7 @@ import { allowed as rlAllowed } from "./functions/api/_ratelimit.js";
 import { maybeRunExpirySweep, maybeRunDigestEvening } from "./functions/api/docs_expiry.js";
 import { onRequestPost as ownerDigestPost } from "./functions/api/owner_digest.js";
 import { onRequestPost as shopPost } from "./functions/api/shop.js";
-import { onRequestPost as deletionPost } from "./functions/api/deletion.js";
+import { onRequestGet as deletionGet, onRequestPost as deletionPost } from "./functions/api/deletion.js";
 import { onRequestPost as adminBackupPost } from "./functions/api/admin_backup.js";
 import { onRequestPost as billRemindersPost, maybeRunBillReminders } from "./functions/api/bill_reminders.js";
 import { onRequestPost as persCloudPost } from "./functions/api/perscloud.js";   /* My Accounts cloud backup (2026-11-18) */
@@ -130,6 +130,7 @@ async function handleApi(request, env, url, ctx) {
 
   if (url.pathname === "/api/deletion") {
     if (request.method === "POST") return deletionPost({ request, env });
+    if (request.method === "GET") return deletionGet({ request, env });   /* g_count: the owner's complaint reminder (2026-11-30) */
   }
 
   if (url.pathname === "/api/bill_reminders") {
