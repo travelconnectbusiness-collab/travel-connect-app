@@ -171,7 +171,7 @@ async function handleApi(request, env, url, ctx) {
 
 /* SECURITY HEADERS (2026-11-29 security audit). Every page and file gets them:
    - Content-Security-Policy: scripts only from this site and cdnjs.cloudflare.com (jsPDF, html2canvas, qrcode); no plugins; no other site may
-     frame the app (clickjacking); <base> and form targets stay on this site. 'unsafe-inline' is needed because the screens use onclick="..."
+     frame the app (clickjacking; the app itself may - Privacy Policy / Terms open inside it, 2026-11-30); <base> and form targets stay on this site. 'unsafe-inline' is needed because the screens use onclick="..."
      attributes; there is NO 'unsafe-eval' (directory.js no longer uses new Function). Pictures, map frames and fetches may use any https site
      (OpenStreetMap / Google Maps / wa.me / Nominatim / OSRM) but never plain http.
    - Strict-Transport-Security: browsers use https only for a year; nosniff; no referrer path to other sites; no framing (old browsers).
@@ -191,7 +191,7 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self'",
   "upgrade-insecure-requests",
 ].join("; ");
 function secure(res) {
@@ -200,7 +200,7 @@ function secure(res) {
   r.headers.set("Strict-Transport-Security", "max-age=31536000");
   r.headers.set("X-Content-Type-Options", "nosniff");
   r.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  r.headers.set("X-Frame-Options", "DENY");
+  r.headers.set("X-Frame-Options", "SAMEORIGIN");
   /* Permissions-Policy (2026-11-29, securityheaders.com): only this site may ask for the camera, microphone (voice button) and location; everything else is off */
   r.headers.set("Permissions-Policy", "camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), serial=(), bluetooth=(), midi=(), magnetometer=(), gyroscope=(), accelerometer=(), browsing-topics=()");
   return r;
