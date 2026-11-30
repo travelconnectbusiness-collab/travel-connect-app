@@ -828,7 +828,7 @@ const MARKERS = [
   ["functions/api/backup.js", "tooFast", "Cloud backup: at most 8 uploads a minute"],
   ["functions/api/partners.js", "pwCheck(", "Portal password stored as salted PBKDF2"],
   ["worker.js", "Content-Security-Policy", "Security headers on Worker answers; CORS only for travelconnect.dev"],
-  ["_headers", "frame-ancestors 'none'", "Security headers (CSP, HSTS, nosniff) on every static file"],
+  ["_headers", "frame-ancestors 'self'", "Security headers (CSP, HSTS, nosniff) on every static file; only the app itself may frame its pages"],
   [".assetsignore", "functions", "Server code, database layout and build files are never public files"],
   ["src/directory.js", "tcAllowNewPhone", "Admin users list: Allow new phone; no new Function (CSP)"],
   ["src/tc-backup.js", "addEventListener(\"online\"", "Failed automatic backup retried when online / app opened"],
