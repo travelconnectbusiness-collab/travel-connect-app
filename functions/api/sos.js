@@ -5,6 +5,15 @@ import { deviceCheck, deviceMust, callerOf } from "./_devauth.js";
    the given time, for other logged-in devices to poll and show an in-app alert for.
    GET ?action=history — returns every SOS alert from the last 48 hours, newest
    first, for a persistent history list (not just the temporary popup banner). */
+/* 2026-11-30: SOS is only for VEHICLE businesses (taxi / travel, auto rickshaw, pickup / goods) - sending, receiving the push and seeing
+   the list. Shops, workers, other businesses and customers are left out (owner's decision; Privacy Policy + Terms say so). */
+const VEH_SQL = "COALESCE(NULLIF(business_type,''),'taxi_travel') IN ('taxi_travel','auto_rickshaw','pickup_goods')";
+async function isVehicleBiz(env, mobile) {
+  if (!mobile) return false;
+  const r = await env.DB.prepare("SELECT 1 AS x FROM travel_partners WHERE (mobile1=? OR mobile2=?) AND " + VEH_SQL + " LIMIT 1").bind(String(mobile), String(mobile)).first();
+  return !!r;
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const action = url.searchParams.get("action");
@@ -13,10 +22,9 @@ export async function onRequestGet({ request, env }) {
   if (action === "latest" || action === "history") {
     const deny = await deviceCheck(env, request, "sos.get", null);
     if (deny) return deny;
-    /* 2026-11-30: SOS is shared only inside the business network - a customer account gets an empty list (quietly, no error) */
+    /* 2026-11-30: SOS is shared only among vehicle businesses - anyone else gets an empty list (quietly, no error) */
     const c = await callerOf(env, request);
-    const r = c.valid ? await env.DB.prepare("SELECT role FROM app_users WHERE mobile=?").bind(c.mobile).first() : null;
-    if (!r || r.role === "customer") return Response.json({ ok: true, alerts: [], alert: null });
+    if (!c.valid || !(await isVehicleBiz(env, c.mobile))) return Response.json({ ok: true, alerts: [], alert: null });
   }
 
   if (action === "latest") {
@@ -82,8 +90,7 @@ export async function onRequestPost({ request, env }) {
      never had the button, and the server now refuses them too (matches the Privacy Policy). */
   const denyS = await deviceMust(env, request, [String(body.sender_mobile || "")]);
   if (denyS) return denyS;
-  const who = await env.DB.prepare("SELECT role FROM app_users WHERE mobile=?").bind(String(body.sender_mobile)).first();
-  if (!who || who.role === "customer") return Response.json({ ok: false, error: "business_only" }, { status: 403 });
+  if (!(await isVehicleBiz(env, body.sender_mobile))) return Response.json({ ok: false, error: "vehicle_only" }, { status: 403 });
   /* flood guard (always on): one sender max 5 alerts per hour, the whole app max 30 per hour - an SOS pushes a notification to every business owner */
   try {
     const hourAgo = new Date(Date.now() - 3600 * 1000).toISOString();
@@ -113,12 +120,13 @@ export async function onRequestPost({ request, env }) {
   if (env.VAPID_PRIVATE_JWK) {
     try {
       /* Customers can now also turn on push notifications (for chat messages),
-         but SOS is only part of the business-owner network - so skip any
-         subscription whose mobile belongs to a customer account. */
+         but SOS is only for the vehicle-business network (2026-11-30) - only phones of a taxi / auto / pickup business get it,
+         not the sender's own phone. */
       const { results: subs } = await env.DB
         .prepare(
-          "SELECT s.* FROM push_subscriptions s LEFT JOIN app_users u ON u.mobile = s.mobile WHERE (u.role IS NULL OR u.role <> 'customer')"
+          "SELECT s.* FROM push_subscriptions s WHERE s.mobile <> ? AND EXISTS (SELECT 1 FROM travel_partners WHERE (mobile1 = s.mobile OR mobile2 = s.mobile) AND " + VEH_SQL + ")"
         )
+        .bind(String(body.sender_mobile))
         .all();
       const payload = {
         title: "🚨 SOS: " + (body.sender_name || "Someone") + " needs help!",
