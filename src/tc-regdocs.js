@@ -246,6 +246,45 @@
  };
 })();
 
+/* 2026-11-30 SOS ONLY FOR VEHICLE BUSINESSES (taxi / travel, auto rickshaw, pickup / goods). Shops, workers and other businesses do not
+   get the SOS button or page (the server refuses them too - functions/api/sos.js vehicle_only). The answer is kept per mobile, so the
+   button is right at once on the next start, also offline; until the first check the button stays (never hide SOS from a driver by mistake). */
+(function(){
+ var K="tc_sos_veh", st=null;
+ function me(){ try{ var u=getCurrentUser(); return u&&u.role==="owner"?String(u.mobile):""; }catch(e){ return ""; } }
+ function known(){ try{ var c=JSON.parse(localStorage.getItem(K)||"null"); return c&&c.m===me()?c.v:null; }catch(e){ return null; } }
+ function apply(){
+  var hide=!!me()&&known()===0;
+  if(hide){ try{ localStorage.removeItem("tc_sos_queue"); }catch(e){} }   /* an SOS the server will never take is not retried for ever */
+  if(hide&&!st){ st=document.createElement("style"); st.textContent="#networkBtn{display:none!important}"; document.head.appendChild(st); }
+  if(!hide&&st){ st.remove(); st=null; }
+ }
+ function check(){
+  var m=me(); if(!m) { apply(); return; }
+  fetch("/api/partners?action=mine_list&mobile="+encodeURIComponent(m)).then(function(r){ return r.ok?r.json():null; }).then(function(d){
+   if(!d||!d.ok||!Array.isArray(d.partners)) return;
+   var v=d.partners.some(function(p){ return VEH.indexOf(p.business_type||"taxi_travel")>=0; })?1:0;
+   try{ localStorage.setItem(K,JSON.stringify({m:m,v:v})); }catch(e){}
+   apply();
+  }).catch(function(){});
+ }
+ var VEH=["taxi_travel","auto_rickshaw","pickup_goods"];
+ /* the SOS page's own words: it now reaches the vehicle businesses, not "every partner" */
+ try{
+  TC_STRINGS.sos_press_sub={en:"This sends an alert with your name, phone number and current location to the other taxi, auto and pickup / goods vehicle businesses in Travel Connect, so they can call you and reach you.",ml:"ഇത് നിങ്ങളുടെ പേര്, ഫോൺ നമ്പർ, ഇപ്പോഴത്തെ സ്ഥലം എന്നിവ Travel Connect-ലെ മറ്റ് ടാക്സി, ഓട്ടോ, പിക്കപ്പ് / ഗുഡ്സ് വാഹന ബിസിനസ്സുകൾക്ക് അയക്കും, അവർക്ക് നിങ്ങളെ വിളിച്ച് സഹായിക്കാൻ."};
+  TC_STRINGS.sos_what_happens_2={en:"The phones of the other vehicle businesses show an alarm with your name and a Call button.",ml:"മറ്റ് വാഹന ബിസിനസ്സുകളുടെ ഫോണിൽ നിങ്ങളുടെ പേരും Call ബട്ടണും കാണിക്കും."};
+ }catch(e){}
+ /* the SOS page is also the fallback page of the app: a non-vehicle business goes to its dashboard instead */
+ var orig=window.network;
+ if(typeof orig==="function") window.network=function(){
+  if(me()&&known()===0&&typeof dashboard==="function"){ try{ if(location.hash==="#network") history.replaceState(null,"",location.pathname+location.search+"#dashboard"); }catch(e){} return dashboard(); }
+  return orig.apply(this,arguments);
+ };
+ apply(); setTimeout(check,1500);
+ /* a new business registered / login changed: check again when the app comes back to the front */
+ document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible") check(); });
+})();
+
 /* Extra scripts that are loaded from here, so index.html never has to change (bump ?v= when a file changes).
    guard.js also syntax-checks every src/tc-*.js file. */
 (function(){
