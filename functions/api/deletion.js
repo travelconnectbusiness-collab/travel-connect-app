@@ -218,9 +218,29 @@ export async function onRequestPost({ request, env }) {
     if (mobile.replace(/\D/g, "").length < 10) return Response.json({ ok: false, error: "missing_mobile" }, { status: 400 });
     const counts = await eraseMobile(env, mobile);
     const now = new Date().toISOString();
-    if (body.id) await env.DB.prepare("UPDATE deletion_requests SET status='done', done_at=? WHERE id=?").bind(now, parseInt(body.id, 10) || 0).run();
-    else await env.DB.prepare("UPDATE deletion_requests SET status='done', done_at=? WHERE mobile=? AND status='pending'").bind(now, mobile).run();
+    /* 2026-12-01: 'erased' (not 'done'), so the list shows what really happened */
+    if (body.id) await env.DB.prepare("UPDATE deletion_requests SET status='erased', done_at=? WHERE id=?").bind(now, parseInt(body.id, 10) || 0).run();
+    else await env.DB.prepare("UPDATE deletion_requests SET status='erased', done_at=? WHERE mobile=? AND status IN ('pending','done')").bind(now, mobile).run();
     return Response.json({ ok: true, counts });
+  }
+
+  /* 2026-12-01 how much the server still keeps for a number (main tables + the cloud backup) - to check a request marked Done */
+  if (action === "remaining") {
+    const m = cleanMobile(body.mobile);
+    if (m.replace(/\D/g, "").length < 10) return Response.json({ ok: false, error: "missing_mobile" }, { status: 400 });
+    const counts = {};
+    const cnt = async (label, sql, ...a) => { try { const r = await env.DB.prepare(sql).bind(...a).first(); const n = (r && r.n) || 0; if (n) counts[label] = n; } catch (e) { /* no table */ } };
+    await cnt("account", "SELECT COUNT(*) AS n FROM app_users WHERE mobile=?", m);
+    await cnt("businesses", "SELECT COUNT(*) AS n FROM travel_partners WHERE mobile1=? OR mobile2=?", m, m);
+    await cnt("messages", "SELECT COUNT(*) AS n FROM messages WHERE customer_mobile=?", m);
+    await cnt("trip requests", "SELECT COUNT(*) AS n FROM trip_alerts WHERE customer_mobile=?", m);
+    await cnt("call log", "SELECT COUNT(*) AS n FROM call_logs WHERE caller_mobile=? OR callee_mobile=?", m, m);
+    await cnt("shop book", "SELECT COUNT(*) AS n FROM shop_records WHERE owner=?", m);
+    await cnt("phones", "SELECT COUNT(*) AS n FROM user_devices WHERE mobile=?", m);
+    await cnt("notifications", "SELECT COUNT(*) AS n FROM push_subscriptions WHERE mobile=?", m);
+    try { if (env.FILES && (await env.FILES.head("backups/" + m + "/latest.json"))) counts["cloud backup"] = 1; } catch (e) { /* no bucket */ }
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    return Response.json({ ok: true, counts, total });
   }
 
   if (action === "list") {
