@@ -16,6 +16,9 @@
    6) APP PIN ON / OFF (2026-12-01): most phones already open Chrome / the app only with a fingerprint or screen lock, so the App PIN is
       a choice per phone: a switch on the login page (instead of always "Create a PIN"), a tick "Don't ask for the PIN on this phone" on
       the PIN screen, and App PIN ON / OFF in My account security. Switching it off always needs the current PIN.
+   7) FINGERPRINT / FACE UNLOCK (2026-12-01): with the App PIN on, the app can be opened with the fingerprint (or face / phone screen
+      lock) ALREADY SAVED IN THE PHONE - nothing is enrolled in the app. Chrome's WebAuthn asks the phone; the fingerprint never leaves the
+      phone, the app only learns "verified". Only the credential id is kept (localStorage tc_bio). The App PIN stays as the fallback.
    Nothing is stored except a 6-hour copy of the server's answer (localStorage tc_sec_info), the "Later" time (tc_sec_snooze) and the
    App PIN choice (tc_pin_off). */
 (function(){
@@ -302,7 +305,7 @@
     (good?'<button onclick="closeModal();tcEmailOpen(false,true)" style="width:100%;margin-bottom:6px">&#9993; '+E(B("Change e-mail","ഇമെയിൽ മാറ്റുക"))+'</button>':'<button class="primary" onclick="tcSecVerify()" style="width:100%;margin-bottom:6px">&#9993; '+E(B("Verify e-mail","ഇമെയിൽ വെരിഫൈ ചെയ്യുക"))+'</button>')+
     '<button onclick="tcSecSignOutOthers()" style="width:100%;margin-bottom:6px"'+(info.devices>1?'':' disabled')+'>'+E(B("Sign out all other phones","മറ്റെല്ലാ ഫോണുകളും സൈൻ ഔട്ട് ചെയ്യുക"))+'</button>'+
     '<div class="muted" style="font-size:11.5px;margin-bottom:8px">'+E(B("Use this if you lost a phone or somebody else logged in as you. The other phones will have to log in again"+(good?" with the e-mailed code.":"."),"ഫോൺ നഷ്ടപ്പെടുകയോ മറ്റൊരാൾ നിങ്ങളായി ലോഗിൻ ചെയ്യുകയോ ചെയ്താൽ ഇത് ഉപയോഗിക്കുക. മറ്റ് ഫോണുകൾ വീണ്ടും ലോഗിൻ ചെയ്യേണ്ടി വരും"+(good?" (ഇമെയിൽ കോഡ് വേണം).":".")))+'</div>'+
-    pinRow()+
+    pinRow()+bioRow()+
     '<button onclick="closeModal()" style="width:100%">'+E(B("Close","അടയ്ക്കുക"))+'</button>');
    tcSecDevs();
   });
@@ -341,11 +344,12 @@
  /* ------------------------------------------------------------------ 6) App PIN on / off */
  /* The App PIN is only a screen lock for this phone (it does not encrypt anything). Off = tc_pin_off "1" and no tc_pin_hash; tc-devhdr.js
     reads tc_pin_off before core.js loads, so the PIN screen never appears. Password Lock (backups, shop book) is separate and unchanged. */
+ var bioAvail=null, bioTried=false;   /* block 7 - declared here because the PIN screen can already be open when this file runs */
  function hasHash(){ return !!LS.get("tc_pin_hash"); }
  function pinOff(){ return LS.get("tc_pin_off")==="1"; }
  function setOff(on){
   try{
-   if(on){ localStorage.setItem("tc_pin_off","1"); localStorage.removeItem("tc_pin_hash"); sessionStorage.setItem("tc_pin_unlocked","1"); }
+   if(on){ localStorage.setItem("tc_pin_off","1"); localStorage.removeItem("tc_pin_hash"); localStorage.removeItem("tc_bio"); sessionStorage.setItem("tc_pin_unlocked","1"); }
    else localStorage.removeItem("tc_pin_off");
   }catch(e){}
  }
@@ -373,6 +377,7 @@
   l.style.cssText="display:flex;flex-direction:row;align-items:flex-start;gap:8px;text-align:left;margin:0 0 12px;font-size:12.5px;font-weight:400;color:#455a69;cursor:pointer";
   l.innerHTML='<input type="checkbox" id="tcPinOffBox" style="width:18px;height:18px;padding:0;margin:1px 0 0;flex-shrink:0"><span>'+E(B("Don't ask for the PIN on this phone","ഈ ഫോണിൽ ഇനി PIN ചോദിക്കേണ്ട"))+'<br><span style="color:#8a98a3;font-size:11px">'+E(NOTE())+'</span></span>';
   btn.parentNode.insertBefore(l,btn);
+  bioOnPinScreen(btn);
  }
  var se=window.tcSubmitPinEntry;
  if(typeof se==="function") window.tcSubmitPinEntry=function(){
@@ -418,6 +423,79 @@
    else { try{ sessionStorage.setItem("tc_pin_off_tries",String(tries+1)); }catch(e){} if(err) err.textContent=B("Wrong PIN","തെറ്റായ PIN"); var i=$("tcPinOffIn"); if(i) i.value=""; }
   });
  };
+
+ /* ------------------------------------------------------------------ 7) fingerprint / face unlock (WebAuthn, this phone only) */
+ /* A local unlock like the PIN (the PIN was never checked by the server either): the phone's own biometric prompt replaces typing the
+    PIN. The answer is accepted only for our stored credential id and only with the "user verified" flag set. */
+ function bioCheck(){
+  if(bioAvail!==null) return Promise.resolve(bioAvail);
+  try{
+   if(!window.PublicKeyCredential||!PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable||!window.isSecureContext) return Promise.resolve(bioAvail=false);
+   return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function(v){ return bioAvail=!!v; },function(){ return bioAvail=false; });
+  }catch(e){ return Promise.resolve(bioAvail=false); }
+ }
+ function rnd(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return a; }
+ function b64(buf){ var s="",a=new Uint8Array(buf); for(var i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+ function unb64(t){ t=t.replace(/-/g,"+").replace(/_/g,"/"); while(t.length%4) t+="="; var s=atob(t),a=new Uint8Array(s.length); for(var i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+ function bioRec(){ try{ var r=JSON.parse(localStorage.getItem("tc_bio")||"null"), u=user(); return r&&r.id&&u&&String(u.mobile)===String(r.m)?r:null; }catch(e){ return null; } }
+ window.tcBioOn=function(){
+  var u=user(); if(!u||!u.mobile) return;
+  if(pinOff()||!hasHash()){ say(B("Switch on the App PIN first - the fingerprint opens the app instead of typing it.","ആദ്യം ആപ്പ് PIN ഓണാക്കുക - PIN അടിക്കുന്നതിന് പകരമാണ് ഫിംഗർപ്രിന്റ്.")); return; }
+  if(bioAvail===false){ say(B("This phone has no fingerprint / face / screen lock that Chrome can use.","Chrome-ന് ഉപയോഗിക്കാവുന്ന ഫിംഗർപ്രിന്റ് / ഫേസ് / സ്ക്രീൻ ലോക്ക് ഈ ഫോണിൽ ഇല്ല.")); return; }
+  /* called straight from the tap (no waiting first), so the phone's prompt is allowed to open */
+  Promise.resolve().then(function(){
+   return navigator.credentials.create({publicKey:{
+    rp:{name:"Travel Connect",id:location.hostname},
+    user:{id:rnd(16),name:String(u.mobile),displayName:String(u.name||u.mobile)},
+    challenge:rnd(32),
+    pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged",requireResidentKey:false},
+    timeout:60000, attestation:"none"
+   }}).then(function(c){
+    if(!c||!c.rawId) throw new Error("none");
+    LS.set("tc_bio",JSON.stringify({id:b64(c.rawId),m:String(u.mobile),at:new Date().toISOString().slice(0,10)}));
+    say(B("Fingerprint unlock is on for this phone","ഈ ഫോണിൽ ഫിംഗർപ്രിന്റ് അൺലോക്ക് ഓണാക്കി"));
+    window.tcAcctSecOpen();
+   });
+  }).catch(function(){ say(B("Fingerprint was not set - you can try again.","ഫിംഗർപ്രിന്റ് ഓണായില്ല - വീണ്ടും ശ്രമിക്കാം.")); });
+ };
+ bioCheck();
+ window.tcBioOff=function(){ try{ localStorage.removeItem("tc_bio"); }catch(e){} say(B("Fingerprint unlock is off - the app asks for the PIN","ഫിംഗർപ്രിന്റ് അൺലോക്ക് ഓഫാക്കി - ആപ്പ് PIN ചോദിക്കും")); window.tcAcctSecOpen(); };
+ /* opens the app if the phone confirms the person; false if cancelled / failed (the PIN box stays) */
+ function bioUnlock(){
+  var r=bioRec(); if(!r) return Promise.resolve(false);
+  return navigator.credentials.get({publicKey:{challenge:rnd(32),rpId:location.hostname,allowCredentials:[{type:"public-key",id:unb64(r.id),transports:["internal"]}],userVerification:"required",timeout:60000}})
+   .then(function(a){
+    if(!a||b64(a.rawId)!==r.id) return false;
+    var ad=new Uint8Array(a.response.authenticatorData||[]);
+    if(ad.length<33||!(ad[32]&4)) return false;   /* UV flag: the phone really checked the person */
+    try{ sessionStorage.setItem("tc_pin_unlocked","1"); }catch(e){}
+    if(typeof tcHidePinOverlay==="function") tcHidePinOverlay(); else { var o=$("tcPinOverlay"); if(o) o.remove(); }
+    return true;
+   },function(){ return false; });
+ }
+ function bioOnPinScreen(btn){
+  if(!bioRec()||$("tcBioBtn")) return;
+  bioCheck().then(function(ok){
+   if(!ok||$("tcBioBtn")||!btn.parentNode) return;
+   var b=document.createElement("button"); b.id="tcBioBtn"; b.type="button";
+   b.style.cssText="padding:11px 24px;border-radius:9px;border:2px solid #0b6b78;background:#fff;color:#0b6b78;font-weight:700;font-size:15px;width:100%;margin-bottom:10px";
+   b.textContent="\ud83d\udd12 "+B("Open with fingerprint","ഫിംഗർപ്രിന്റ് കൊണ്ട് തുറക്കുക");
+   b.onclick=function(){ bioUnlock(); };
+   var e=$("tcPinEntry"); if(e&&e.parentNode) e.parentNode.insertBefore(b,e); else btn.parentNode.insertBefore(b,btn);
+   if(!bioTried){ bioTried=true; setTimeout(bioUnlock,250); }   /* ask at once when the app opens; a cancel leaves the PIN box */
+  });
+ }
+ function bioRow(){
+  if(bioAvail===false) return "";
+  if(bioAvail===null){ bioCheck().then(function(ok){ if(ok&&$("modalBody")&&!$("tcBioRow")&&$("secDevs")) window.tcAcctSecOpen(); }); return ""; }
+  var on=!!bioRec(), can=!pinOff()&&hasHash();
+  return '<div id="tcBioRow" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 0 9px;margin:0 0 8px;border-bottom:1px solid #e5e8ee">'+
+   '<span style="font-size:13.5px"><b>'+E(B("Fingerprint / face unlock","ഫിംഗർപ്രിന്റ് / ഫേസ് അൺലോക്ക്"))+'</b> · <b style="color:'+(on?'#2e8b57':'#6a7a87')+'">'+E(on?B("ON","ഓൺ"):B("OFF","ഓഫ്"))+'</b><br><span class="muted" style="font-size:11.5px">'+
+   E(can?B("Uses the fingerprint already saved in this phone - nothing new to set up. The App PIN still works.","ഫോണിൽ ഇപ്പോൾ സേവ് ചെയ്ത ഫിംഗർപ്രിന്റ് തന്നെ - പുതുതായി ഒന്നും വെക്കേണ്ട. ആപ്പ് PIN-ഉം പ്രവർത്തിക്കും.")
+        :B("Switch on the App PIN first.","ആദ്യം ആപ്പ് PIN ഓണാക്കുക."))+'</span></span>'+
+   (can?'<button onclick="'+(on?'tcBioOff()':'tcBioOn()')+'" style="padding:6px 12px;flex-shrink:0">'+E(on?B("Switch off","ഓഫാക്കുക"):B("Switch on","ഓണാക്കുക"))+'</button>':'')+'</div>';
+ }
 
  var om=window.tcOpenMenu;
  if(typeof om==="function") window.tcOpenMenu=function(){
