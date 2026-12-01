@@ -13,7 +13,11 @@
       server). A NEW account (server flag must_verify) gets the box right after login and cannot close it without verifying or ticking
       "I accept the risk" (kept on the server with the time). Older accounts only get the bar (owner dashboard / customer home) and, if the
       admin sends it, a reminder notification. Changing a verified e-mail needs a code sent to the NEW address.
-   Nothing is stored except a 6-hour copy of the server's answer (localStorage tc_sec_info) and the "Later" time (tc_sec_snooze). */
+   6) APP PIN ON / OFF (2026-12-01): most phones already open Chrome / the app only with a fingerprint or screen lock, so the App PIN is
+      a choice per phone: a switch on the login page (instead of always "Create a PIN"), a tick "Don't ask for the PIN on this phone" on
+      the PIN screen, and App PIN ON / OFF in My account security. Switching it off always needs the current PIN.
+   Nothing is stored except a 6-hour copy of the server's answer (localStorage tc_sec_info), the "Later" time (tc_sec_snooze) and the
+   App PIN choice (tc_pin_off). */
 (function(){
  if(window.__tcAcctSec) return;
  window.__tcAcctSec=1;
@@ -272,7 +276,7 @@
   }).catch(function(){ busy=false; });
  }
  var t0=null;
- function later(){ clearTimeout(t0); t0=setTimeout(function(){ try{ loginNotice(); bar(); forcedCheck(); }catch(e){} },160); }
+ function later(){ clearTimeout(t0); t0=setTimeout(function(){ try{ loginNotice(); bar(); forcedCheck(); }catch(e){} try{ loginPinChoice(); }catch(e){} },160); }
  function start(){
   var a=$("app"); if(!a||!window.MutationObserver) return;
   new MutationObserver(later).observe(a,{childList:true});
@@ -298,6 +302,7 @@
     (good?'<button onclick="closeModal();tcEmailOpen(false,true)" style="width:100%;margin-bottom:6px">&#9993; '+E(B("Change e-mail","ഇമെയിൽ മാറ്റുക"))+'</button>':'<button class="primary" onclick="tcSecVerify()" style="width:100%;margin-bottom:6px">&#9993; '+E(B("Verify e-mail","ഇമെയിൽ വെരിഫൈ ചെയ്യുക"))+'</button>')+
     '<button onclick="tcSecSignOutOthers()" style="width:100%;margin-bottom:6px"'+(info.devices>1?'':' disabled')+'>'+E(B("Sign out all other phones","മറ്റെല്ലാ ഫോണുകളും സൈൻ ഔട്ട് ചെയ്യുക"))+'</button>'+
     '<div class="muted" style="font-size:11.5px;margin-bottom:8px">'+E(B("Use this if you lost a phone or somebody else logged in as you. The other phones will have to log in again"+(good?" with the e-mailed code.":"."),"ഫോൺ നഷ്ടപ്പെടുകയോ മറ്റൊരാൾ നിങ്ങളായി ലോഗിൻ ചെയ്യുകയോ ചെയ്താൽ ഇത് ഉപയോഗിക്കുക. മറ്റ് ഫോണുകൾ വീണ്ടും ലോഗിൻ ചെയ്യേണ്ടി വരും"+(good?" (ഇമെയിൽ കോഡ് വേണം).":".")))+'</div>'+
+    pinRow()+
     '<button onclick="closeModal()" style="width:100%">'+E(B("Close","അടയ്ക്കുക"))+'</button>');
    tcSecDevs();
   });
@@ -331,6 +336,87 @@
    if(j.ok){ say(B("Other phones signed out","മറ്റ് ഫോണുകൾ സൈൻ ഔട്ട് ആയി")); try{ LS.set("tc_sec_info",""); }catch(e){} window.tcAcctSecOpen(); }
    else say(B("Could not sign out the other phones","മറ്റ് ഫോണുകൾ സൈൻ ഔട്ട് ചെയ്യാനായില്ല"));
   }).catch(function(){ say(B("No connection","കണക്ഷൻ ഇല്ല")); });
+ };
+
+ /* ------------------------------------------------------------------ 6) App PIN on / off */
+ /* The App PIN is only a screen lock for this phone (it does not encrypt anything). Off = tc_pin_off "1" and no tc_pin_hash; tc-devhdr.js
+    reads tc_pin_off before core.js loads, so the PIN screen never appears. Password Lock (backups, shop book) is separate and unchanged. */
+ function hasHash(){ return !!LS.get("tc_pin_hash"); }
+ function pinOff(){ return LS.get("tc_pin_off")==="1"; }
+ function setOff(on){
+  try{
+   if(on){ localStorage.setItem("tc_pin_off","1"); localStorage.removeItem("tc_pin_hash"); sessionStorage.setItem("tc_pin_unlocked","1"); }
+   else localStorage.removeItem("tc_pin_off");
+  }catch(e){}
+ }
+ /* core.js asks tcHasPinSet() whether the login page needs "Create a PIN" - a phone with the PIN off does not */
+ window.tcHasPinSet=function(){ return hasHash()||pinOff(); };
+ var NOTE=function(){ return B("Not needed if your phone or Chrome already opens only with your fingerprint or screen lock.","നിങ്ങളുടെ ഫോണോ Chrome-ഓ ഫിംഗർപ്രിന്റ് / സ്ക്രീൻ ലോക്ക് കൊണ്ട് മാത്രം തുറക്കുന്നതാണെങ്കിൽ ഇത് ആവശ്യമില്ല."); };
+ /* login page: a small switch at the top of "Create a PIN for this device" (inside that box, so tc-emaillogin.js hides / shows both) */
+ function loginPinChoice(){
+  var n=$("loginPinNew"); if(!n||$("tcPinChoice")) return;
+  var blk=n.parentNode&&n.parentNode.parentNode; if(!blk||!blk.firstElementChild) return;
+  var parts=[].slice.call(blk.children);
+  var c=document.createElement("label"); c.id="tcPinChoice";
+  c.style.cssText="display:flex;flex-direction:row;align-items:flex-start;gap:10px;text-align:left;margin:0 0 10px;font-weight:400;cursor:pointer";
+  c.innerHTML='<input type="checkbox" id="tcPinChoiceBox" style="width:20px;height:20px;padding:0;margin:1px 0 0;flex-shrink:0"><span style="font-size:13px"><b>'+E(B("Ask for an App PIN when the app opens","ആപ്പ് തുറക്കുമ്പോൾ ആപ്പ് PIN ചോദിക്കുക"))+'</b><br><span style="color:#8a98a3;font-size:11.5px">'+E(NOTE())+'</span></span>';
+  blk.insertBefore(c,blk.firstElementChild);
+  var box=$("tcPinChoiceBox"); box.checked=!pinOff();
+  var sync=function(){ parts.forEach(function(x){ x.style.display=box.checked?"":"none"; }); setOff(!box.checked); };
+  box.addEventListener("change",sync); sync();
+ }
+ /* PIN screen: "Don't ask for the PIN on this phone" - takes effect after the right PIN */
+ function pinScreenChoice(){
+  var e=$("tcPinEntry"); if(!e||$("tcPinOffBox")) return;
+  var btn=e.parentNode.querySelector('button[onclick^="tcSubmitPinEntry"]'); if(!btn) return;
+  var l=document.createElement("label");
+  l.style.cssText="display:flex;flex-direction:row;align-items:flex-start;gap:8px;text-align:left;margin:0 0 12px;font-size:12.5px;font-weight:400;color:#455a69;cursor:pointer";
+  l.innerHTML='<input type="checkbox" id="tcPinOffBox" style="width:18px;height:18px;padding:0;margin:1px 0 0;flex-shrink:0"><span>'+E(B("Don't ask for the PIN on this phone","ഈ ഫോണിൽ ഇനി PIN ചോദിക്കേണ്ട"))+'<br><span style="color:#8a98a3;font-size:11px">'+E(NOTE())+'</span></span>';
+  btn.parentNode.insertBefore(l,btn);
+ }
+ var se=window.tcSubmitPinEntry;
+ if(typeof se==="function") window.tcSubmitPinEntry=function(){
+  var box=$("tcPinOffBox"), want=!!(box&&box.checked);
+  return Promise.resolve(se.apply(this,arguments)).then(function(r){
+   if(want&&!$("tcPinOverlay")){ setOff(true); say(B("App PIN is off on this phone. Switch it on again any time in My account security.","ഈ ഫോണിൽ ആപ്പ് PIN ഓഫാക്കി. 'എന്റെ അക്കൗണ്ട് സുരക്ഷ'-യിൽ എപ്പോൾ വേണമെങ്കിലും വീണ്ടും ഓണാക്കാം.")); }
+   return r;
+  });
+ };
+ (function(){
+  var go=function(){ try{ pinScreenChoice(); }catch(e){} };
+  var st=function(){ if(!document.body||!window.MutationObserver) return; new MutationObserver(go).observe(document.body,{childList:true}); go(); };
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",st); else st();
+ })();
+ /* My account security: App PIN ON / OFF */
+ function pinRow(){
+  var on=!pinOff();
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #e5e8ee;margin:4px 0 8px">'+
+   '<span style="font-size:13.5px"><b>'+E(B("App PIN","ആപ്പ് PIN"))+'</b> · <b style="color:'+(on?'#2e8b57':'#6a7a87')+'">'+E(on?B("ON","ഓൺ"):B("OFF","ഓഫ്"))+'</b><br><span class="muted" style="font-size:11.5px">'+E(B("Asked when the app opens on this phone. ","ഈ ഫോണിൽ ആപ്പ് തുറക്കുമ്പോൾ ചോദിക്കും. ")+NOTE())+'</span></span>'+
+   '<button onclick="tcPinToggle()" style="padding:6px 12px;flex-shrink:0">'+E(on?B("Switch off","ഓഫാക്കുക"):B("Switch on","ഓണാക്കുക"))+'</button></div>';
+ }
+ window.tcPinToggle=function(){
+  if(pinOff()){   /* ON: create a new PIN (core.js PIN screen) */
+   setOff(false); try{ closeModal(); }catch(e){}
+   if(typeof tcShowPinOverlay==="function") tcShowPinOverlay("setup");
+   return;
+  }
+  if(!hasHash()){ setOff(true); window.tcAcctSecOpen(); return; }
+  modal('<h3 style="margin:0 0 6px">'+E(B("Switch off the App PIN","ആപ്പ് PIN ഓഫാക്കുക"))+'</h3>'+
+   '<p class="muted" style="font-size:13px">'+E(B("Enter your current App PIN to switch it off on this phone. ","ഈ ഫോണിൽ ഓഫാക്കാൻ ഇപ്പോഴത്തെ ആപ്പ് PIN നൽകുക. ")+NOTE())+'</p>'+
+   '<input id="tcPinOffIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" style="width:100%;font-size:20px;text-align:center;letter-spacing:5px;padding:9px;box-sizing:border-box">'+
+   '<div id="tcPinOffErr" style="color:#a12d2d;font-size:13px;min-height:18px;margin:6px 0"></div>'+
+   '<div class="actions"><button onclick="tcAcctSecOpen()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcPinOffGo()">'+E(B("Switch off","ഓഫാക്കുക"))+'</button></div>');
+  setTimeout(function(){ var i=$("tcPinOffIn"); if(i) i.focus(); },50);
+ };
+ window.tcPinOffGo=function(){
+  var tries=parseInt(sessionStorage.getItem("tc_pin_off_tries")||"0",10), err=$("tcPinOffErr");
+  if(tries>=5){ if(err) err.textContent=B("Too many wrong PINs. Close and reopen the app to try again.","തെറ്റായ PIN പലതവണ. ആപ്പ് അടച്ച് വീണ്ടും തുറന്ന് ശ്രമിക്കുക."); return; }
+  var v=(($("tcPinOffIn")||{}).value||"").trim();
+  if(typeof tcPinHash!=="function") return;
+  tcPinHash(v).then(function(h){
+   if(h===LS.get("tc_pin_hash")){ sessionStorage.removeItem("tc_pin_off_tries"); setOff(true); say(B("App PIN switched off on this phone","ഈ ഫോണിൽ ആപ്പ് PIN ഓഫാക്കി")); window.tcAcctSecOpen(); }
+   else { try{ sessionStorage.setItem("tc_pin_off_tries",String(tries+1)); }catch(e){} if(err) err.textContent=B("Wrong PIN","തെറ്റായ PIN"); var i=$("tcPinOffIn"); if(i) i.value=""; }
+  });
  };
 
  var om=window.tcOpenMenu;
