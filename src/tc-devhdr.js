@@ -6,6 +6,9 @@
    2) Menu > "Security: device check" (only for the app owner, after the admin password): shows whether the server check is ON, what
       the "soft mode" saw during the last 3 days (requests that would have been refused), and a button to switch the check ON / OFF.
       Switch it ON only after every user has updated the app (the table then shows no "no_header" lines any more). */
+/* 2026-12-01 APP PIN OFF: this file loads before core.js. When the person switched the App PIN off on this phone (tc-acctsec.js), the
+   session is marked unlocked here, so core.js never shows the PIN screen - no flash of it either. */
+try{ if(localStorage.getItem("tc_pin_off")==="1") sessionStorage.setItem("tc_pin_unlocked","1"); }catch(e){}
 (function(){
  if(window.__tcDevHdr) return;
  window.__tcDevHdr=1;
