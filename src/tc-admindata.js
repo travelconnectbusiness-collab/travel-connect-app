@@ -223,9 +223,10 @@
     c=document.createElement("div"); c.id="tcDelLink";
     c.style.cssText="text-align:center;margin:22px 0 6px;font-size:12.5px;color:#6a7a87;line-height:2";
    }
-   /* 2026-11-30: customers have no Menu, so the complaint form, Privacy Policy and Terms are reached from here too */
+   /* 2026-11-30: customers have no Menu, so the complaint form, Privacy Policy, Terms and (2026-12-01) Account security / App PIN are reached from here too */
    var lk=function(fn,t){ return '<span onclick="'+fn+'" style="text-decoration:underline;cursor:pointer;margin:0 7px;white-space:nowrap">'+E(t)+'</span>'; };
    var h=(typeof tcOpenLegal==="function"?lk("tcOpenLegal('grievance')",B("Complaint / Grievance","പരാതി"))+lk("tcOpenLegal('privacy')",B("Privacy Policy","സ്വകാര്യതാ നയം"))+lk("tcOpenLegal('terms')",B("Terms of Use","നിബന്ധനകൾ"))+"<br>":"")+
+    (typeof tcAcctSecOpen==="function"?lk("tcAcctSecOpen()",B("Account security / App PIN","അക്കൗണ്ട് സുരക്ഷ / ആപ്പ് PIN")):"")+
     lk("tcDelAsk()",B("Request deletion of my data","എന്റെ ഡാറ്റ ഡിലീറ്റ് ചെയ്യാൻ അപേക്ഷ"));
    if(c.getAttribute("data-h")!==h){ c.innerHTML=h; c.setAttribute("data-h",h); }
    if(card.lastElementChild!==c) card.appendChild(c);
