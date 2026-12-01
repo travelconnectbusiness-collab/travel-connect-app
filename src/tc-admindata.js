@@ -114,8 +114,11 @@
    var rows=(x.j&&x.j.rows)||[], pend=rows.filter(function(r){ return r.status==="pending"; }), done=rows.filter(function(r){ return r.status!=="pending"; });
    var one=function(r){
     return '<div style="border-bottom:1px solid #e3eef3;padding:9px 0"><b>'+E(r.name||"-")+'</b> · '+E(r.mobile)+' <span class="muted">('+E(r.role||"")+')</span>'+
-     '<div class="muted" style="font-size:12.5px">'+E((r.requested_at||"").slice(0,10))+(r.reason?' · '+E(r.reason):"")+(r.status!=="pending"?' · ✓ '+E((r.done_at||"").slice(0,10)):"")+'</div>'+
-     (r.status==="pending"?'<button class="danger" style="margin-top:6px" onclick="tcAdmErase('+(+r.id)+',\''+E(r.mobile)+'\')">🗑 '+E(B("Erase all data now","എല്ലാ ഡാറ്റയും ഇപ്പോൾ മായ്ക്കുക"))+'</button> <button style="margin-top:6px" onclick="tcAdmDelDone('+(+r.id)+')">✔ '+E(B("Mark Done only","Done മാത്രം"))+'</button>':"")+'</div>';
+     '<div class="muted" style="font-size:12.5px">'+E((r.requested_at||"").slice(0,10))+(r.reason?' · '+E(r.reason):"")+'</div>'+
+     (r.status==="erased"?'<div style="font-size:12.5px;font-weight:800;color:#2e8b57">🗑 '+E(B("Erased","മായ്ച്ചു"))+' · '+E((r.done_at||"").slice(0,10))+'</div>':"")+
+     (r.status==="done"?'<div style="font-size:12.5px;font-weight:800;color:#b26a00">✔ '+E(B("Marked Done","Done ആക്കി"))+' · '+E((r.done_at||"").slice(0,10))+'</div>'+
+      '<div id="tcRem'+(+r.id)+'"><button style="margin-top:6px" onclick="tcAdmRemain('+(+r.id)+',\''+E(r.mobile)+'\')">🔍 '+E(B("Check data still on the server","സെർവറിൽ ഡാറ്റ ബാക്കിയുണ്ടോ എന്ന് നോക്കുക"))+'</button></div>':"")+
+     (r.status==="pending"?'<button class="danger" style="margin-top:6px" onclick="tcAdmErase('+(+r.id)+',\''+E(r.mobile)+'\')">🗑 '+E(B("Erase all data now","എല്ലാ ഡാറ്റയും ഇപ്പോൾ മായ്ക്കുക"))+'</button> <button style="margin-top:6px" onclick="tcAdmDelDone('+(+r.id)+')">✔ '+E(B("Done without erasing","മായ്ക്കാതെ Done"))+'</button>':"")+'</div>';
    };
    modal('<h3 style="margin:0 0 6px">'+E(B("Data deletion requests","ഡാറ്റ ഡിലീറ്റ് അപേക്ഷകൾ"))+'</h3>'+
     '<p class="muted" style="font-size:13px">'+E(B("Erase all data now removes everything the server keeps for that number. Requests from the web page are NOT VERIFIED - call the number first.","ഇപ്പോൾ മായ്ക്കുക അമർത്തിയാൽ ആ നമ്പറിന്റെ സെർവറിലെ എല്ലാം പോകും. വെബ് പേജിൽ നിന്നുള്ള അപേക്ഷകൾ ഉറപ്പാക്കാത്തവയാണ് - ആദ്യം ആ നമ്പറിൽ വിളിക്കുക."))+'</p>'+
@@ -126,22 +129,50 @@
  };
  /* 2026-11-30: erase everything the server keeps for the mobile (deletion.js eraseMobile). A request from the public page says NOT VERIFIED:
     call the number first. The mobile must be typed again so a wrong row is not erased by a slip of the finger. */
+ /* 2026-12-01: a request marked Done earlier - does the server still keep data for that number? (deletion.js remaining) */
+ window.tcAdmRemain=function(id,mobile){
+  var t=tok(); if(!t){ sessionEnded(); return; }
+  var box=document.getElementById("tcRem"+id); if(box) box.innerHTML='<div class="muted" style="font-size:12.5px">'+E(B("Checking…","നോക്കുന്നു…"))+'</div>';
+  post("/api/deletion?action=remaining",{token:t,mobile:mobile}).then(function(x){
+   if(x.s===401){ sessionEnded(); return; }
+   if(!box) return;
+   if(!x.j||!x.j.ok){ box.innerHTML='<div style="color:#a12d2d;font-size:12.5px">'+E(B("Could not check","നോക്കാൻ കഴിഞ്ഞില്ല"))+'</div>'; return; }
+   var c=x.j.counts||{}, keys=Object.keys(c);
+   if(!x.j.total){ box.innerHTML='<div style="font-size:12.5px;font-weight:800;color:#2e8b57">✓ '+E(B("Nothing left on the server for this number","ഈ നമ്പറിന്റെ ഒരു ഡാറ്റയും സെർവറിൽ ഇല്ല"))+'</div>'; return; }
+   box.innerHTML='<div style="font-size:12.5px;color:#a12d2d;font-weight:700;margin-top:4px">'+E(B("Still on the server: ","ഇപ്പോഴും സെർവറിൽ: "))+E(keys.map(function(k){ return k+" "+c[k]; }).join(", "))+'</div>'+
+    '<button class="danger" style="margin-top:6px" onclick="tcAdmErase('+(+id)+',\''+E(mobile)+'\')">🗑 '+E(B("Erase all data now","എല്ലാ ഡാറ്റയും ഇപ്പോൾ മായ്ക്കുക"))+'</button>';
+  },function(){ if(box) box.innerHTML='<div style="color:#a12d2d;font-size:12.5px">'+E(B("Network error","നെറ്റ്‌വർക്ക് പ്രശ്നം"))+'</div>'; });
+ };
+ /* the confirmation is a box inside the app (not the browser's prompt, which some phones / the Play app may not show) */
  window.tcAdmErase=function(id,mobile){
   var t=tok(); if(!t){ sessionEnded(); return; }
-  var typed=prompt(B("This deletes ALL data of "+mobile+" on the server (account, businesses, photos, documents, chats, trips, shop book, cloud backup). It cannot be undone.\n\nIf the request came from the web page, call the number first.\n\nType the mobile number to confirm:","ഇത് "+mobile+" എന്ന നമ്പറിന്റെ സെർവറിലെ എല്ലാ ഡാറ്റയും (അക്കൗണ്ട്, ബിസിനസ്, ഫോട്ടോകൾ, രേഖകൾ, ചാറ്റുകൾ, ട്രിപ്പുകൾ, ഷോപ്പ് ബുക്ക്, ക്ലൗഡ് ബാക്കപ്പ്) മായ്ക്കും. തിരികെ കിട്ടില്ല.\n\nവെബ് പേജിൽ നിന്നുള്ള അപേക്ഷയാണെങ്കിൽ ആദ്യം ആ നമ്പറിൽ വിളിച്ച് ഉറപ്പാക്കുക.\n\nഉറപ്പിക്കാൻ മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്യുക:"));
-  if(typed==null) return;
-  if(String(typed).replace(/\D/g,"").slice(-10)!==String(mobile).replace(/\D/g,"").slice(-10)){ say(B("The number did not match - nothing was erased","നമ്പർ ശരിയായില്ല - ഒന്നും മായ്ച്ചില്ല")); return; }
+  modal('<h3 style="margin:0 0 6px;color:#a12d2d">🗑 '+E(B("Erase all data of ","എല്ലാ ഡാറ്റയും മായ്ക്കുക: "))+E(mobile)+'</h3>'+
+   '<p style="font-size:13.5px">'+E(B("This deletes ALL data of this number on the server (account, businesses, photos, documents, chats, trips, shop book, cloud backup). It cannot be undone. If the request came from the web page, call the number first.","ഇത് ഈ നമ്പറിന്റെ സെർവറിലെ എല്ലാ ഡാറ്റയും (അക്കൗണ്ട്, ബിസിനസ്, ഫോട്ടോ, രേഖകൾ, ചാറ്റ്, ട്രിപ്പ്, കടയുടെ കണക്ക്, ക്ലൗഡ് ബാക്കപ്പ്) മായ്ക്കും. തിരിച്ചെടുക്കാൻ കഴിയില്ല. വെബ് പേജിൽ നിന്നുള്ള അപേക്ഷയാണെങ്കിൽ ആദ്യം ആ നമ്പറിൽ വിളിക്കുക."))+'</p>'+
+   '<label style="font-size:13px">'+E(B("Type the mobile number to confirm","ഉറപ്പാക്കാൻ മൊബൈൽ നമ്പർ ടൈപ്പ് ചെയ്യുക"))+'</label>'+
+   '<input id="tcEraseIn" type="tel" inputmode="numeric" maxlength="15" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:18px;padding:9px;margin:4px 0 4px">'+
+   '<div id="tcEraseErr" style="color:#a12d2d;font-size:13px;min-height:18px"></div>'+
+   '<div class="actions"><button onclick="tcAdmDel()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="danger" onclick="tcAdmEraseGo('+(+id)+',\''+E(mobile)+'\')">🗑 '+E(B("Erase","മായ്ക്കുക"))+'</button></div>');
+  setTimeout(function(){ var i=document.getElementById("tcEraseIn"); if(i) i.focus(); },50);
+ };
+ window.tcAdmEraseGo=function(id,mobile){
+  var t=tok(); if(!t){ sessionEnded(); return; }
+  var typed=(document.getElementById("tcEraseIn")||{}).value||"", err=document.getElementById("tcEraseErr");
+  if(String(typed).replace(/\D/g,"").slice(-10)!==String(mobile).replace(/\D/g,"").slice(-10)){ if(err) err.textContent=B("The number did not match - nothing was erased","നമ്പർ ശരിയായില്ല - ഒന്നും മായ്ച്ചില്ല"); return; }
+  if(err) err.textContent=B("Erasing…","മായ്ക്കുന്നു…");
+  eraseNow(id,mobile,t);
+ };
+ function eraseNow(id,mobile,t){
   post("/api/deletion?action=erase",{token:t,id:id,mobile:mobile}).then(function(x){
    if(x.s===401){ sessionEnded(); return; }
    if(!x.j||!x.j.ok){ say(B("Could not erase - try again","മായ്ക്കാൻ കഴിഞ്ഞില്ല - വീണ്ടും ശ്രമിക്കുക")); return; }
    var c=x.j.counts||{}, n=0; Object.keys(c).forEach(function(k){ if(k!=="files"&&k!=="files_error") n+=(+c[k]||0); });
-   say(B("Erased: "+n+" records"+(c.files_error?" (files: try again)":""),"മായ്ച്ചു: "+n+" വരികൾ"+(c.files_error?" (ഫയലുകൾ: വീണ്ടും ശ്രമിക്കുക)":"")));
+   say(B("Erased: "+n+" records"+(c.files||0?", "+c.files+" files":"")+(c.files_error?" (files: try again)":""),"മായ്ച്ചു: "+n+" വരികൾ"+(c.files||0?", "+c.files+" ഫയലുകൾ":"")+(c.files_error?" (ഫയലുകൾ: വീണ്ടും ശ്രമിക്കുക)":"")));
    window.tcAdmDel();
   });
  };
  window.tcAdmDelDone=function(id){
   var t=tok(); if(!t){ sessionEnded(); return; }
-  if(!confirm(B("Mark this request as Done? (you have deleted the data)","ഈ അപേക്ഷ Done ആക്കട്ടേ? (ഡാറ്റ ഡിലീറ്റ് ചെയ്തു കഴിഞ്ഞു)"))) return;
+  if(!confirm(B("Mark as Done WITHOUT erasing anything? Use this only if the request is not genuine or the data is already gone. To delete the data, use Erase all data now.","ഒന്നും മായ്ക്കാതെ Done ആക്കട്ടേ? അപേക്ഷ യഥാർത്ഥമല്ലെങ്കിലോ ഡാറ്റ ഇതിനകം ഇല്ലെങ്കിലോ മാത്രം ഇത് ഉപയോഗിക്കുക. ഡാറ്റ മായ്ക്കാൻ 'എല്ലാ ഡാറ്റയും ഇപ്പോൾ മായ്ക്കുക' അമർത്തുക."))) return;
   post("/api/deletion?action=done",{token:t,id:id}).then(function(x){ if(x.s===401){ sessionEnded(); return; } window.tcAdmDel(); });
  };
  /* 2026-11-30 COMPLAINTS to the Grievance Officer (deletion.js grievance / g_list / g_resolve). Each pending one shows the days left of the
