@@ -7,9 +7,14 @@
  var X=window.__tcAs; if(!X) return;
  window.__tcAssoc2=1;
  var $=function(id){ return document.getElementById(id); }, E=X.E, T=X.T, money=X.money, dmy=X.dmy, v=X.v, chips=X.chips, chipVal=X.chipVal;
- var INC=[["don",["സംഭാവന","Donation"]],["fine",["പിഴ","Fine"]],["fund",["ക്ഷേമനിധി","Welfare fund"]],["oth",["മറ്റ് വരവ്","Other income"]]];
- var EXP=[["meet",["യോഗം","Meeting"]],["help",["സഹായം","Help / welfare"]],["office",["ഓഫീസ്","Office"]],["travel",["യാത്ര","Travel"]],["oth",["മറ്റ് ചെലവ്","Other expense"]]];
- function catName(t,k){ if(k==="sub") return X.subName(); if(k==="remit") return T("മേൽകമ്മിറ്റിക്ക് വിഹിതം","Share to upper committee"); if(k==="remitin") return T("കീഴ്കമ്മിറ്റിയിൽ നിന്ന് വിഹിതം","Share from a lower committee"); var L=t==="in"?INC:EXP; for(var i=0;i<L.length;i++) if(L[i][0]===k) return T(L[i][1][0],L[i][1][1]); return k||""; }
+ var INC0=[["don",["സംഭാവന","Donation"]],["fine",["പിഴ","Fine"]],["fund",["ക്ഷേമനിധി","Welfare fund"]],["oth",["മറ്റ് വരവ്","Other income"]]];
+ var EXP0=[["meet",["യോഗം","Meeting"]],["help",["സഹായം","Help / welfare"]],["office",["ഓഫീസ്","Office"]],["travel",["യാത്ര","Travel"]],["oth",["മറ്റ് ചെലവ്","Other expense"]]];
+ /* classes / tuition / coaching (owner 2026-12-03): one-time fees from students, and rent, electricity, instructors' pay, vehicles, tours */
+ var INCC=[["adm",["അഡ്മിഷൻ ഫീസ്","Admission fee"]],["grade",["ഗ്രേഡിംഗ് / പരീക്ഷാ ഫീസ്","Grading / exam fee"]],["kit",["യൂണിഫോം / കിറ്റ്","Uniform / kit"]],["event",["ടൂർ / പരിപാടി പിരിവ്","Tour / event collection"]],["don",["സ്പോൺസർ / സംഭാവന","Sponsorship / donation"]],["oth",["മറ്റ് വരവ്","Other income"]]];
+ var EXPC=[["rent",["കെട്ടിട വാടക","Building rent"]],["elec",["കറന്റ് / വെള്ളം ബിൽ","Electricity / water bill"]],["sal",["അധ്യാപകർക്ക് ശമ്പളം","Instructors' / teachers' pay"]],["veh",["വാഹനം / യാത്ര","Vehicle / travel"]],["event",["ടൂർ / പരിപാടി ചെലവ്","Tour / event expense"]],["equip",["ഉപകരണം / യൂണിഫോം വാങ്ങൽ","Equipment / uniform purchase"]],["fee",["അസോസിയേഷൻ / പരീക്ഷാ ഫീസ് അടച്ചത്","Association / exam fee paid"]],["office",["ഓഫീസ് / മറ്റ്","Office / sundry"]],["oth",["മറ്റ് ചെലവ്","Other expense"]]];
+ function INCL(){ return X.TY().cls?INCC:INC0; }
+ function EXPL(){ return X.TY().cls?EXPC:EXP0; }
+ function catName(t,k){ if(k==="sub") return X.subName(); if(k==="remit") return T("മേൽകമ്മിറ്റിക്ക് വിഹിതം","Share to upper committee"); if(k==="remitin") return T("കീഴ്കമ്മിറ്റിയിൽ നിന്ന് വിഹിതം","Share from a lower committee"); var L=(t==="in"?INCL().concat(INC0,INCC):EXPL().concat(EXP0,EXPC)); for(var i=0;i<L.length;i++) if(L[i][0]===k) return T(L[i][1][0],L[i][1][1]); return k||""; }
  /* every money line: the ledger + the subscription receipts (cash / UPI count as 'cash in hand' unless Bank).
     Phase 4: each committee keeps its own book. set = {committee id: 1} ("" = the top), or null = the whole book in this phone.
     A share sent up ("remit") is an expense of the sender and an income of the upper committee; when both are in the set it cancels out. */
@@ -20,7 +25,7 @@
    if(l.cat==="remit"){ var to=key(l.to), inC=!set||set[k], inT=!set||set[to]; if(inC&&inT) return;
     if(inC) out.push(Object.assign({t:"out",cat:"remit",com:k,note:X.comName(to)+(l.note?" · "+l.note:"")},base));
     if(inT) out.push(Object.assign({t:"in",cat:"remitin",com:to,note:X.comName(k)+(l.note?" · "+l.note:"")},base)); return; }
-   if(set&&!set[k]) return; out.push(Object.assign({t:l.t,cat:l.cat,com:k,note:l.note||""},base)); });
+   if(set&&!set[k]) return; out.push(Object.assign({t:l.t,cat:l.cat,com:k,note:l.note||"",ev:l.ev||"",mid:l.mid||""},base)); });
   return out.sort(function(x,y){ return x.date<y.date?1:(x.date>y.date?-1:0); });
  }
  function opening(set){ var c=X.A().cfg, b={cash:0,bank:0}; if(!set||set[""]){ b.cash+=+c.openCash||0; b.bank+=+c.openBank||0; } X.coms().forEach(function(k){ if(!set||set[k.id]){ b.cash+=+k.openCash||0; b.bank+=+k.openBank||0; } }); return b; }
@@ -48,7 +53,7 @@
    '<div style="flex:1;background:#fdecec;border-radius:10px;padding:7px"><b style="color:#a12d2d">'+money(out)+'</b><div class="asM">'+E(T("ചെലവ്","Expense"))+'</div></div></div>'+
    '<div class="asM" style="margin-top:6px">'+E(T("ഇപ്പോഴത്തെ ബാക്കി","Balance now"))+': <b>'+money(b.cash+b.bank)+'</b> ('+E(T("കയ്യിൽ","cash"))+' '+money(b.cash)+' · '+E(T("ബാങ്ക്","bank"))+' '+money(b.bank)+')</div>'+
    '<span class="asBtn g" data-w="1" onclick="tcAsGo(\'lform\',\'in\')">+ '+E(T("വരവ്","Income"))+'</span><span class="asBtn r" data-w="1" onclick="tcAsGo(\'lform\',\'out\')">- '+E(T("ചെലവ്","Expense"))+'</span></div><div class="asC">'+
-   (all.length?all.map(function(l){ return '<div class="asR"'+(l.pay?' onclick="tcAsGo(\'receipt\',\''+l.id+'\')"':' onclick="tcAsGo(\'lform\',\'e:'+l.id+'\')"')+'><div style="flex:1;min-width:0"><div style="font-weight:600">'+E(catName(l.t,l.cat))+'</div><div class="asM">'+E(dmy(l.date)+" · "+(l.mode==="b"?T("ബാങ്ക്","Bank"):T("കയ്യിൽ","Cash"))+(lCom==="*"&&X.coms().length?" · "+X.comName(l.com):"")+(l.note?" · "+l.note:""))+'</div></div><b style="color:'+(l.t==="in"?"#1c6b2c":"#a12d2d")+'">'+(l.t==="in"?"+":"-")+money(l.amt)+'</b></div>'; }).join(""):'<div class="asM">'+E(T("ഈ മാസം ഒന്നുമില്ല","Nothing this month"))+'</div>')+'</div>';
+   (all.length?all.map(function(l){ return '<div class="asR"'+(l.pay?' onclick="tcAsGo(\'receipt\',\''+l.id+'\')"':' onclick="tcAsGo(\'lform\',\'e:'+l.id+'\')"')+'><div style="flex:1;min-width:0"><div style="font-weight:600">'+E(catName(l.t,l.cat))+'</div><div class="asM">'+E(dmy(l.date)+" · "+(l.mode==="b"?T("ബാങ്ക്","Bank"):T("കയ്യിൽ","Cash"))+(lCom==="*"&&X.coms().length?" · "+X.comName(l.com):"")+(l.ev?" · "+l.ev:"")+(l.mid&&X.memberById(l.mid)?" · "+X.memberById(l.mid).name:"")+(l.note?" · "+l.note:""))+'</div></div><b style="color:'+(l.t==="in"?"#1c6b2c":"#a12d2d")+'">'+(l.t==="in"?"+":"-")+money(l.amt)+'</b></div>'; }).join(""):'<div class="asM">'+E(T("ഈ മാസം ഒന്നുമില്ല","Nothing this month"))+'</div>')+'</div>';
   return {title:T("വരവ്-ചെലവ്","Ledger"),html:h,after:function(){ var e=$("tcAsLcom"); if(e) e.onchange=function(){ lCom=e.value; X.render(); }; }};
  });
  window.tcAsLm=function(d){ var y=+lMon.slice(0,4), m=+lMon.slice(5,7)+d; if(m<1){ m=12; y--; } if(m>12){ m=1; y++; } lMon=y+"-"+("0"+m).slice(-2); X.render(); };
@@ -56,13 +61,18 @@
   var a=X.A(), ed=null, t=arg, pre=null;
   if(String(arg).indexOf("e:")===0){ var id=arg.slice(2); ed=a.led.filter(function(l){ return l.id===id; })[0]; t=ed?ed.t:"in"; }
   if(String(arg).indexOf("r:")===0){ var pr=String(arg).split(":"); pre={com:pr[1]||"_",amt:+pr[2]||""}; t="out"; }   /* "send the share up" from a committee */
-  var L=t==="in"?INC:EXP.concat(X.coms().length?[["remit",["മേൽകമ്മിറ്റിക്ക് വിഹിതം","Share to upper committee"]]]:[]);
-  var cur=ed?(X.comOf(ed)||"_"):(pre?pre.com:(lCom&&lCom!=="*"?lCom:(X.myRoot()||"_")));
+  var mid=ed?(ed.mid||""):(String(arg).indexOf("m:")===0?String(arg).slice(2):"");   /* a one-time fee of one student / member (class books) */
+  var midCom=""; if(mid&&!ed){ t="in"; var mm=X.memberById(mid); midCom=mm?X.comOf(mm):""; }
+  var evs={}; X.live(a.led).forEach(function(l){ if(l.ev) evs[l.ev]=1; });
+  var L=t==="in"?INCL():EXPL().concat(X.coms().length?[["remit",["മേൽകമ്മിറ്റിക്ക് വിഹിതം","Share to upper committee"]]]:[]);
+  var cur=ed?(X.comOf(ed)||"_"):(pre?pre.com:(midCom?midCom:(lCom&&lCom!=="*"?lCom:(X.myRoot()||"_"))));
   var h='<div class="asC">'+(X.coms().length?'<label>'+E(T("ഏത് കമ്മിറ്റിയുടെ കണക്ക്","Whose book (committee)"))+'</label>'+X.comSelect("tcAsLc",cur):'')+'<label>'+E(T("തുക","Amount"))+'</label><input id="tcAsLa" type="number" inputmode="decimal" value="'+E(ed?ed.amt:(pre?pre.amt:""))+'">'+
    '<label>'+E(T("ഇനം","Category"))+'</label><div>'+chips("lcat",L.map(function(x){ return [x[0],T(x[1][0],x[1][1])]; }),ed?ed.cat:(pre?"remit":L[0][0]))+'</div>'+
    '<label>'+E(T("എങ്ങനെ","Paid by"))+'</label><div>'+chips("lmd",[["c",T("കയ്യിൽ (കാഷ് / UPI)","Cash / UPI")],["b",T("ബാങ്ക്","Bank")]],ed?ed.mode:"c")+'</div>'+
    '<div style="display:flex;gap:8px"><div style="flex:1"><label>'+E(T("തീയതി","Date"))+'</label><input id="tcAsLd" type="date" value="'+E(ed?ed.date:X.today())+'"></div></div>'+
    '<label>'+E(T("കുറിപ്പ്","Note"))+'</label><input id="tcAsLn" value="'+E(ed?ed.note:"")+'">'+
+   (t==="in"&&(X.TY().cls||mid)?'<label>'+E(T("ഏത് വിദ്യാർത്ഥിയുടെ (ഉണ്ടെങ്കിൽ - രസീത് രക്ഷിതാവിന് അയക്കാം)","Which student / member (if any - the receipt can go to the parent)"))+'</label><select id="tcAsLm"><option value="">-</option>'+X.members().filter(function(m){ return m.status!=="l"||m.id===mid; }).map(function(m){ return '<option value="'+E(m.id)+'"'+(m.id===mid?' selected':'')+'>'+E((m.no?m.no+". ":"")+m.name)+'</option>'; }).join("")+'</select>':'')+
+   '<label>'+E(T("ടൂർ / പരിപാടി (ഉണ്ടെങ്കിൽ - ഓരോ പരിപാടിയുടെയും വരവ്-ചെലവ് റിപ്പോർട്ടിൽ കാണാം)","Tour / event (if any - each event's income and expense shows in Reports)"))+'</label><input id="tcAsLe" list="tcAsLev" maxlength="60" value="'+E(ed?(ed.ev||""):"")+'"><datalist id="tcAsLev">'+Object.keys(evs).map(function(x){ return '<option value="'+E(x)+'">'; }).join("")+'</datalist>'+
    '<span class="asBtn g" onclick="tcAsSaveLed(\''+t+'\',\''+(ed?ed.id:"")+'\')">'+E(T("സേവ് ചെയ്യുക","Save"))+'</span>'+(ed?'<span class="asBtn r" onclick="tcAsDelLed(\''+ed.id+'\')">'+E(T("ഒഴിവാക്കുക","Delete"))+'</span>':'')+'</div>';
   return {title:t==="in"?T("വരവ് ചേർക്കുക","Add income"):T("ചെലവ് ചേർക്കുക","Add expense"),html:h};
  });
@@ -72,6 +82,8 @@
   if(cat==="remit"&&!com){ X.say(T("മുകളിലെ കമ്മിറ്റിക്ക് മേൽകമ്മിറ്റിയില്ല","The top committee has no upper committee")); return; }
   var l=id?a.led.filter(function(x){ return x.id===id; })[0]:null; if(!l){ l={id:X.uid(),t:t}; a.led.push(l); }
   l.amt=Math.round(amt*100)/100; l.cat=cat; l.mode=chipVal("lmd")||"c"; l.date=v("tcAsLd")||X.today(); l.note=v("tcAsLn").slice(0,200);
+  var lm=$("tcAsLm"); if(lm){ if(lm.value&&t==="in") l.mid=lm.value; else delete l.mid; }
+  var le=v("tcAsLe").slice(0,60); if(le) l.ev=le; else delete l.ev;
   if(X.coms().length) l.com=com; if(cat==="remit"){ l.t="out"; l.to=(X.comMap()[com]||{}).parent||""; } else delete l.to;
   X.op("led",l); X.sv(); X.say(T("സേവ് ചെയ്തു","Saved")); X.back();
  };
@@ -142,10 +154,19 @@
    '<div class="asC">'+row(T("തുടക്ക ബാക്കി","Opening balance"),s.open.cash+s.open.bank)+'<div style="font-weight:700;margin-top:6px;color:#1c6b2c">'+E(T("വരവ്","Income"))+'</div>'+Object.keys(s.inc).map(function(k){ return row("  "+k,s.inc[k]); }).join("")+row(T("ആകെ വരവ്","Total income"),s.ti,"#1c6b2c")+
    '<div style="font-weight:700;margin-top:6px;color:#a12d2d">'+E(T("ചെലവ്","Expense"))+'</div>'+Object.keys(s.exp).map(function(k){ return row("  "+k,s.exp[k]); }).join("")+row(T("ആകെ ചെലവ്","Total expense"),s.te,"#a12d2d")+
    '<div style="border-top:1px solid #ddd;margin-top:6px;padding-top:4px">'+row(T("അവസാന ബാക്കി","Closing balance"),s.close.cash+s.close.bank,"#0b4f5a")+'<div class="asM">'+E(T("കയ്യിൽ","Cash")+" "+money(s.close.cash)+" · "+T("ബാങ്ക്","Bank")+" "+money(s.close.bank))+'</div></div></div>'+
+   eventBox(r[0],r[1])+
    '<div class="asC"><div class="asM">'+E(T(X.TY().sub[0]+" അടച്ചവർ (ഈ കാലയളവിൽ)","Paid "+X.TY().sub[1].toLowerCase()+" (this period)"))+': <b>'+Object.keys(payers).length+'</b> / '+act.length+' · '+E(T("ഇപ്പോൾ ബാക്കിയുള്ളവർ","With dues now"))+': <b>'+withDue.length+'</b></div>'+
    '<span class="asBtn" onclick="tcAsXlsx()">Excel</span><span class="asBtn l" onclick="tcAsPrintRep()">'+E(T("പ്രിന്റ് / PDF","Print / PDF"))+'</span></div>';
   return {title:T("റിപ്പോർട്ട്","Reports"),html:h,after:function(){ window.tcAsChip_rmd=function(x){ rMode=x; rPer=x==="y"?X.today().slice(0,4):X.today().slice(0,7); X.render(); }; var e=$("tcAsRcom"); if(e) e.onchange=function(){ rCom=e.value; X.render(); }; }};
  });
+ /* tours / events: income, expense and the balance of each, for the chosen book and period (owner 2026-12-03) */
+ function eventBox(from,to){
+  var ev={}, set=setFor(rCom), cm=X.comMap(), key=function(c){ return c&&cm[c]?c:""; };
+  X.live(X.A().led).forEach(function(l){ if(!l.ev||l.cat==="remit"||l.date<from||l.date>to) return; if(set&&!set[key(l.com)]) return; var e=ev[l.ev]=ev[l.ev]||{i:0,o:0}; if(l.t==="in") e.i+=+l.amt||0; else e.o+=+l.amt||0; });
+  var ks=Object.keys(ev); if(!ks.length) return "";
+  return '<div class="asC"><div style="font-weight:700;margin-bottom:4px">'+E(T("ടൂർ / പരിപാടികൾ","Tours / events"))+'</div>'+ks.map(function(k){ var e=ev[k], b=e.i-e.o;
+   return '<div style="padding:4px 0;border-bottom:1px solid #edf1f2"><b>'+E(k)+'</b><div class="asM">'+E(T("വരവ്","In")+" "+money(e.i)+" · "+T("ചെലവ്","Out")+" "+money(e.o)+" · "+(b>=0?T("ബാക്കി","Balance"):T("നഷ്ടം","Short"))+" ")+'<b style="color:'+(b>=0?"#1c6b2c":"#a12d2d")+'">'+money(Math.abs(b))+'</b></div></div>'; }).join("")+'</div>';
+ }
  window.tcAsRp=function(d){ if(rMode==="y"){ rPer=String(+rPer+d); } else { var y=+rPer.slice(0,4), m=+rPer.slice(5,7)+d; if(m<1){ m=12; y--; } if(m>12){ m=1; y++; } rPer=y+"-"+("0"+m).slice(-2); } X.render(); };
  window.tcAsPrintRep=function(){
   var r=range(), s=statement(r[0],r[1]), tr=function(k,val,b){ return '<tr><td>'+E(k)+'</td><td style="text-align:right">'+(b?'<b>':'')+money(val)+(b?'</b>':'')+'</td></tr>'; };
@@ -162,7 +183,7 @@
   Object.keys(s.exp).forEach(function(k){ sum.push([c(T("ചെലവ്","Expense")+": "+k),c(s.exp[k],M)]); }); sum.push([c(T("ആകെ ചെലവ്","Total expense"),{b:true,border:1}),c(s.te,{b:true,border:1,fmt:"#,##0"})]);
   sum.push([c(T("അവസാന ബാക്കി","Closing balance"),{b:true,border:1}),c(s.close.cash+s.close.bank,{b:true,border:1,fmt:"#,##0"})],[c(T("കയ്യിൽ","Cash")),c(s.close.cash,M)],[c(T("ബാങ്ക്","Bank")),c(s.close.bank,M)]);
   var led=[[c(T("തീയതി","Date"),H),c(T("വരവ് / ചെലവ്","In / out"),H),c(T("ഇനം","Category"),H),c(T("തുക","Amount"),H),c(T("കാഷ് / ബാങ്ക്","Cash / bank"),H),c(T("കുറിപ്പ്","Note"),H)]];
-  lines(setFor(rCom)).filter(function(l){ return l.date>=r[0]&&l.date<=r[1]; }).reverse().forEach(function(l){ led.push([c(dmy(l.date)),c(l.t==="in"?T("വരവ്","In"):T("ചെലവ്","Out")),c(catName(l.t,l.cat)),c(l.amt,M),c(l.mode==="b"?T("ബാങ്ക്","Bank"):T("കാഷ്","Cash")),c(l.note)]); });
+  lines(setFor(rCom)).filter(function(l){ return l.date>=r[0]&&l.date<=r[1]; }).reverse().forEach(function(l){ led.push([c(dmy(l.date)),c(l.t==="in"?T("വരവ്","In"):T("ചെലവ്","Out")),c(catName(l.t,l.cat)),c(l.amt,M),c(l.mode==="b"?T("ബാങ്ക്","Bank"):T("കാഷ്","Cash")),c((l.ev?l.ev+" · ":"")+l.note)]); });
   var mem=[[c(T("നമ്പർ","No."),H),c(T("പേര്","Name"),H),c(T("ഫോൺ","Phone"),H),c(T("ഏരിയ","Area"),H),c(T("നില","Status"),H),c(T("ഈ കാലയളവിൽ അടച്ചത്","Paid this period"),H),c(T("ബാക്കി (എണ്ണം)","Due (count)"),H),c(T("ബാക്കി തുക","Due amount"),H)].concat(X.TY().save?[c(T("ആകെ നിക്ഷേപം","Total saved"),H)]:[]).concat(X.TY().veh?[c(T("വണ്ടികൾ","Vehicles"),H)]:[]).concat(X.TY().house?[c(T("വീട്","House"),H)]:[])];
   repMembers().forEach(function(m){ var pd=X.live(X.A().pays).filter(function(p){ return p.mid===m.id&&p.date>=r[0]&&p.date<=r[1]; }).reduce(function(t,p){ return t+(+p.amt||0); },0), d=X.dues(m).length;
    var row=[c(m.no||""),c(m.name),c(m.ph||""),c(X.areaOf(m)),c(m.status==="s"?T("സസ്പെൻഡ്","Suspended"):(m.status==="l"?T("ഒഴിവായി","Left"):T("സജീവം","Active"))),c(pd,M),c(d),c(d*X.memAmt(m),M)];
@@ -177,7 +198,7 @@
 
  /* ---------- settings ---------- */
  X.screen("settings",function(){
-  var c=X.A().cfg, ty=c.type||"other", TT=X.TYPES;
+  var c=X.A().cfg, ty=c.type||(X.biz()===X.CTYPE?"class":"other"), TT=X.TYPES;
   var perOpts=function(k){ return (TT[k]||TT.other).pers.map(function(p){ return [p,p==="w"?T("ആഴ്ച","Week"):(p==="y"?T("വർഷം","Year"):T("മാസം","Month"))]; }); };
   var curPer=(TT[ty]||TT.other).pers.indexOf(c.per)>=0?c.per:(TT[ty]||TT.other).pers[0];
   var h='<div class="asC"><label>'+E(T("സംഘടനയുടെ തരം","Kind of organisation"))+'</label><div>'+chips("stype",Object.keys(TT).map(function(k){ return [k,T(TT[k].ml,TT[k].en)]; }),ty)+'</div>'+
@@ -214,7 +235,7 @@
  /* ---------- voice answers (tc-voice.js asks this first on an association page) ---------- */
  function has(s,L){ for(var i=0;i<L.length;i++) if(s.indexOf(L[i])>=0) return true; return false; }
  window.tcAssocAnswer=function(s){
-  if(X.biz()!==X.TYPE) return null;
+  if(!X.isBook(X.biz())) return null;
   s=" "+String(s||"").toLowerCase()+" ";
   var a=X.A(), c=a.cfg, ms=X.members().filter(function(m){ return m.status!=="l"; });
   var A=function(ml,en){ return {kind:"answer",ml:ml,en:en}; };
