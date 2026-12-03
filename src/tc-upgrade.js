@@ -470,23 +470,70 @@ window.tcAdLoadPriceBox=async function(){
  const d=await getJson("/api/upgrade?action=settings&token="+encodeURIComponent(adminToken()));
  if(!d.ok){ box.innerHTML="<p class='danger'>Could not load prices.</p>"; return; }
  const s=d.settings;
+ /* 2026-12-03 (owner): grouped (vehicles monthly / vehicles yearly / shops & others / associations), and under every price what the
+    business gets for it, in English and Malayalam - for checking the plans later. Same input ids, so saving is unchanged. */
+ const NOTE=(en,ml)=>'<div style="font-size:11.5px;font-weight:400;line-height:1.45;color:#5d6d7a;margin:3px 2px 0">'+E(en)+'<br><span style="color:#0b6b78">'+E(ml)+'</span></div>';
+ const F=(id,label,val,en,ml,extra)=>'<label style="margin-bottom:10px">'+E(label)+'<input id="'+id+'" '+(extra||'type="number" min="0"')+' value="'+E(val)+'">'+(en?NOTE(en,ml):"")+'</label>';
+ const G=(en,ml,subEn,subMl)=>'<div style="margin:14px 0 8px;padding:8px 10px;border-radius:10px;background:#eef6f8;border-left:4px solid #0b6b78"><b>'+E(en)+'</b> · <span style="color:#0b6b78;font-weight:700">'+E(ml)+'</span>'+(subEn?NOTE(subEn,subMl):"")+'</div>';
  box.innerHTML='<div class="card"><h3>Prices & UPI</h3>'+
-  '<p class="muted" style="font-size:12.5px">What owners see when they press "Get Plus / Premium". Vehicles (Taxi, Auto, Pickup) pay per MONTH; every other business pays per YEAR.</p>'+
-  '<div class="grid"><label>Vehicles: Plus (Rs / month)<input id="tcAdP1" type="number" min="0" value="'+E(s.price_plus_month)+'">'+'</label><label>Taxi / auto: Plus for a year, no Google Maps (Rs)<input id="tcAdP1y" type="number" min="0" value="'+E(s.price_plus_year_vehicle||"499")+'">'+'</label><label>Taxi / auto: Premium for a year, no Google Maps (Rs)<input id="tcAdP2y" type="number" min="0" value="'+E(s.price_premium_year_vehicle||"999")+'">'+'</label><label>Taxi / auto: Platinum for a year, no Google Maps (Rs)<input id="tcAdP3y" type="number" min="0" value="'+E(s.price_platinum_year_vehicle||"2999")+'"></label>'+
-  '<label>Vehicles: Premium (Rs / month)<input id="tcAdP2" type="number" min="0" value="'+E(s.price_premium_month)+'"></label>'+
-  '<label>Vehicles: Platinum (Rs / month)<input id="tcAdP3m" type="number" min="0" value="'+E(s.price_platinum_month||"499")+'"></label>'+
-  '<label>Shops, hotels, others: Plus (Rs / year)<input id="tcAdP3" type="number" min="0" value="'+E(s.price_plus_year)+'"></label>'+
-  '<label>Shops, hotels, others: Premium (Rs / year)<input id="tcAdP4" type="number" min="0" value="'+E(s.price_premium_year)+'"></label>'+
-  '<label>Platinum: shops, others (Rs / year)<input id="tcAdP5" type="number" min="0" value="'+E(s.price_platinum_year||"2999")+'"></label>'+
-  '<label>Your UPI ID (where owners pay)<input id="tcAdUpi" value="'+E(s.upi_id)+'" placeholder="name@bank"></label>'+
-  '<label>Name shown in the UPI app<input id="tcAdUpiName" value="'+E(s.upi_name)+'"></label>'+
-  '<label>Association book: free up to (members)<input id="tcAdAsF" type="number" min="0" value="'+E(s.assoc_free_members||"25")+'"></label>'+
-  '<label>Association: Plus (Rs / year)<input id="tcAdAsPp" type="number" min="0" value="'+E(s.price_assoc_plus_year||"100")+'"></label>'+
-  '<label>Association members on Plus<input id="tcAdAsLps" type="number" min="0" value="'+E(s.assoc_limit_plus||"100")+'"></label>'+
-  '<label>Association: Premium (Rs / year)<input id="tcAdAsP" type="number" min="0" value="'+E(s.price_assoc_premium_year||"1000")+'"></label>'+
-  '<label>Association: Platinum (Rs / year)<input id="tcAdAsPl" type="number" min="0" value="'+E(s.price_assoc_platinum_year||"3000")+'"></label>'+
-  '<label>Association members on Premium<input id="tcAdAsLp" type="number" min="0" value="'+E(s.assoc_limit_premium||"10000")+'"></label>'+
-  '<label>Association members on Platinum<input id="tcAdAsLpl" type="number" min="0" value="'+E(s.assoc_limit_platinum||"100000")+'"></label></div>'+
+  '<p class="muted" style="font-size:12.5px">What owners see when they press "Get Plus / Premium". Under each price: what the business gets. · ഓരോ വിലയുടെ താഴെയും ആ പ്ലാനിൽ ബിസിനസ്സിന് കിട്ടുന്നത്.</p>'+
+  NOTE("Free (every business): listing in the directory; Travel Connect branding on bills / quotations; no own UPI QR.","ഫ്രീ (എല്ലാ ബിസിനസ്സിനും): ഡയറക്ടറിയിൽ ലിസ്റ്റിംഗ്; ബില്ലിലും ക്വട്ടേഷനിലും Travel Connect ബ്രാൻഡിംഗ്; സ്വന്തം UPI QR ഇല്ല.")+
+  G("1. Vehicles - MONTHLY (taxi, auto, pickup / goods)","1. വാഹനങ്ങൾ - മാസ പ്ലാൻ (ടാക്സി, ഓട്ടോ, പിക്കപ്പ് / ഗുഡ്സ്)",
+    "Shown in Find nearby vehicles (Active Now) and in the directory.","Find nearby vehicles-ലും (Active Now) ഡയറക്ടറിയിലും കാണിക്കും.")+
+  '<div class="grid">'+
+  F("tcAdP1","Plus (Rs / month)",s.price_plus_month,
+    "Blue tick badge · own business name & UPI QR on bills · tagline, listed above Free · cloud backup · free map only (no Google road km).",
+    "നീല ടിക്ക് ബാഡ്ജ് · ബില്ലിൽ സ്വന്തം ബിസിനസ് പേരും UPI QR-ഉം · ടാഗ്‌ലൈൻ, ഫ്രീയേക്കാൾ മുകളിൽ · ക്ലൗഡ് ബാക്കപ്പ് · സൗജന്യ മാപ്പ് മാത്രം (Google റോഡ് KM ഇല്ല).")+
+  F("tcAdP2","Premium (Rs / month)",s.price_premium_month,
+    "Everything in Plus + gold Premium badge · own logo, colours & fonts on bills / quotations · top of the list · Google road km in bills / quotations (30 a day).",
+    "Plus-ലെ എല്ലാം + സ്വർണ Premium ബാഡ്ജ് · ബില്ലിലും ക്വട്ടേഷനിലും സ്വന്തം ലോഗോ, നിറം, ഫോണ്ട് · ലിസ്റ്റിൽ ഏറ്റവും മുകളിൽ · ബിൽ / ക്വട്ടേഷനിൽ Google റോഡ് KM (ദിവസം 30).")+
+  F("tcAdP3m","Platinum (Rs / month)",s.price_platinum_month||"499",
+    "Everything in Premium + twice the Google road km (60 a day) · AI insights on trips & profit · voice (ask / add by speaking) · bills & quotations under own name only (no Travel Connect strip).",
+    "Premium-ലെ എല്ലാം + Google റോഡ് KM ഇരട്ടി (ദിവസം 60) · ട്രിപ്പിനെയും ലാഭത്തെയും കുറിച്ച് AI ഇൻസൈറ്റ് · വോയിസ് (പറഞ്ഞ് ചോദിക്കാം / ചേർക്കാം) · ബില്ലിലും ക്വട്ടേഷനിലും സ്വന്തം പേര് മാത്രം (Travel Connect ഇല്ലാതെ).")+
+  '</div>'+
+  G("2. Travel agencies / Travels - YEARLY, no Google Maps","2. ട്രാവൽ ഏജൻസി / ട്രാവൽസ് - വർഷ പ്ലാൻ, Google Maps ഇല്ല",
+    "For travel agencies, ticket / visa services and any taxi, auto or pickup business that only keeps accounts, bills and quotations and needs no Google Maps. Local directory only - NOT in Find nearby vehicles (no Active Now); the business's own Available switch still works.",
+    "ട്രാവൽ ഏജൻസി, ടിക്കറ്റ് / വിസ സേവനം, Google Maps വേണ്ടാതെ കണക്ക്, ബിൽ, ക്വട്ടേഷൻ മാത്രം വേണ്ട ടാക്സി / ഓട്ടോ / പിക്കപ്പ് ബിസിനസ്സുകൾ എന്നിവർക്ക്. ലോക്കൽ ഡയറക്ടറിയിൽ മാത്രം - Find nearby vehicles-ൽ ഇല്ല (Active Now ഇല്ല); ബിസിനസ്സിന്റെ Available സ്വിച്ച് പ്രവർത്തിക്കും.")+
+  '<div class="grid">'+
+  F("tcAdP1y","Plus (Rs / year)",s.price_plus_year_vehicle||"499",
+    "Blue tick badge · own name & UPI QR on bills · listed above Free · cloud backup of bills, quotations, trips & accounts.",
+    "നീല ടിക്ക് ബാഡ്ജ് · ബില്ലിൽ സ്വന്തം പേരും UPI QR-ഉം · ഫ്രീയേക്കാൾ മുകളിൽ · ബിൽ, ക്വട്ടേഷൻ, ട്രിപ്പ്, കണക്കുകളുടെ ക്ലൗഡ് ബാക്കപ്പ്.")+
+  F("tcAdP2y","Premium (Rs / year)",s.price_premium_year_vehicle||"999",
+    "Everything in yearly Plus + gold Premium badge · own logo, colours & fonts on bills / quotations · top of the list.",
+    "വർഷ Plus-ലെ എല്ലാം + സ്വർണ Premium ബാഡ്ജ് · ബില്ലിലും ക്വട്ടേഷനിലും സ്വന്തം ലോഗോ, നിറം, ഫോണ്ട് · ലിസ്റ്റിൽ മുകളിൽ.")+
+  F("tcAdP3y","Platinum (Rs / year)",s.price_platinum_year_vehicle||"2999",
+    "Everything in yearly Premium + AI insights on trips & profit · voice · bills & quotations under own name only.",
+    "വർഷ Premium-ലെ എല്ലാം + ട്രിപ്പിനെയും ലാഭത്തെയും കുറിച്ച് AI ഇൻസൈറ്റ് · വോയിസ് · ബില്ലിലും ക്വട്ടേഷനിലും സ്വന്തം പേര് മാത്രം.")+
+  '</div>'+
+  G("3. Shops, hotels, workshops, workers & all other businesses - YEARLY","3. കടകൾ, ഹോട്ടലുകൾ, വർക്ക്ഷോപ്പുകൾ, തൊഴിലാളികൾ, മറ്റ് എല്ലാ ബിസിനസ്സുകളും - വർഷ പ്ലാൻ")+
+  '<div class="grid">'+
+  F("tcAdP3","Plus (Rs / year)",s.price_plus_year,
+    "Blue tick badge · own name & UPI QR on bills · tagline, listed above Free · shops & workshops: shop photo, 2 ad posts, social links.",
+    "നീല ടിക്ക് ബാഡ്ജ് · ബില്ലിൽ സ്വന്തം പേരും UPI QR-ഉം · ടാഗ്‌ലൈൻ, ഫ്രീയേക്കാൾ മുകളിൽ · കട / വർക്ക്ഷോപ്പ്: ഷോപ്പ് ഫോട്ടോ, 2 പരസ്യ പോസ്റ്റ്, സോഷ്യൽ ലിങ്കുകൾ.")+
+  F("tcAdP4","Premium (Rs / year)",s.price_premium_year,
+    "Everything in Plus + gold badge · own logo, colours & fonts · top of the list · cloud backup · shops & workshops: stock, sales & purchases, bills / quotations, job cards, reports (owner + 2 staff) · other businesses: ad posts & social links.",
+    "Plus-ലെ എല്ലാം + സ്വർണ ബാഡ്ജ് · സ്വന്തം ലോഗോ, നിറം, ഫോണ്ട് · ലിസ്റ്റിൽ ഏറ്റവും മുകളിൽ · ക്ലൗഡ് ബാക്കപ്പ് · കട / വർക്ക്ഷോപ്പ്: സ്റ്റോക്ക്, വിൽപ്പന / വാങ്ങൽ, ബിൽ / ക്വട്ടേഷൻ, ജോബ് കാർഡ്, റിപ്പോർട്ട് (ഉടമ + 2 സ്റ്റാഫ്) · മറ്റ് ബിസിനസ്സുകൾ: പരസ്യ പോസ്റ്റ്, സോഷ്യൽ ലിങ്കുകൾ.")+
+  F("tcAdP5","Platinum (Rs / year)",s.price_platinum_year||"2999",
+    "Everything in Premium + AI insights · voice · bills under own name only · shops: up to 10 staff phones (sell only - no profit, cost or delete), up to 11 of the owner's phones, monthly CA Excel with GST + profit-loss + dues.",
+    "Premium-ലെ എല്ലാം + AI ഇൻസൈറ്റ് · വോയിസ് · ബില്ലിൽ സ്വന്തം പേര് മാത്രം · കട: 10 സ്റ്റാഫ് ഫോൺ വരെ (വിൽപ്പന മാത്രം - ലാഭം, വാങ്ങൽ വില, ഡിലീറ്റ് ഇല്ല), ഉടമയുടെ 11 ഫോൺ വരെ, മാസം തോറും CA Excel (GST, ലാഭനഷ്ടം, കുടിശ്ശിക).")+
+  '</div>'+
+  G("4. Associations, unions, Kudumbashree & groups (association book) - YEARLY","4. സംഘടനകൾ, യൂണിയനുകൾ, കുടുംബശ്രീ, കൂട്ടായ്മകൾ (അസോസിയേഷൻ ബുക്ക്) - വർഷ പ്ലാൻ",
+    "Member register, subscription (varisankhya) & accounts ledger, minutes book, office-bearers who see the books while in office.",
+    "അംഗ രജിസ്റ്റർ, വരിസംഖ്യയും കണക്കും, മിനിറ്റ്സ് ബുക്ക്, ഭാരവാഹികൾക്ക് സ്ഥാനത്തുള്ളപ്പോൾ ബുക്കുകൾ കാണാം.")+
+  '<div class="grid">'+
+  F("tcAdAsF","Free: up to (members)",s.assoc_free_members||"25","Free: the books on the phone only, no cloud.","ഫ്രീ: ബുക്കുകൾ ഫോണിൽ മാത്രം, ക്ലൗഡ് ഇല്ല.")+
+  F("tcAdAsPp","Plus (Rs / year)",s.price_assoc_plus_year||"100","Small groups: the books kept in the cloud (not only on the treasurer's / secretary's phone).","ചെറിയ കൂട്ടായ്മകൾ: ബുക്കുകൾ ക്ലൗഡിൽ (ട്രഷററുടെയോ സെക്രട്ടറിയുടെയോ ഫോണിൽ മാത്രമല്ല).")+
+  F("tcAdAsLps","Members on Plus",s.assoc_limit_plus||"100")+
+  F("tcAdAsP","Premium (Rs / year)",s.price_assoc_premium_year||"1000","Big organisations: everything in Plus for many more members, cloud storage.","വലിയ സംഘടനകൾ: Plus-ലെ എല്ലാം, കൂടുതൽ അംഗങ്ങൾക്ക്, ക്ലൗഡ് സ്റ്റോറേജ്.")+
+  F("tcAdAsLp","Members on Premium",s.assoc_limit_premium||"10000")+
+  F("tcAdAsPl","Platinum (Rs / year)",s.price_assoc_platinum_year||"3000","Very big organisations (unions with district / taluk / unit levels): everything in Premium for the most members.","വളരെ വലിയ സംഘടനകൾ (ജില്ല / താലൂക്ക് / യൂണിറ്റ് തലങ്ങളുള്ള യൂണിയനുകൾ): Premium-ലെ എല്ലാം, ഏറ്റവും കൂടുതൽ അംഗങ്ങൾക്ക്.")+
+  F("tcAdAsLpl","Members on Platinum",s.assoc_limit_platinum||"100000")+
+  '</div>'+
+  G("UPI - where owners pay for a plan","UPI - ബിസിനസ്സുകാർ പ്ലാനിന് പണം അടയ്ക്കുന്നത്")+
+  '<div class="grid">'+
+  F("tcAdUpi","Your UPI ID",s.upi_id,"","",'placeholder="name@bank"')+
+  F("tcAdUpiName","Name shown in the UPI app",s.upi_name,"","",'type="text"')+
+  '</div>'+
   '<div class="actions"><button class="primary" onclick="tcAdSavePrices()">Save prices</button></div>'+
   '<hr><b>Platinum by hand</b><p class="muted" style="font-size:12px">Give or take away Platinum for the business with this number (any kind of business). Giving it makes the plan Premium + Platinum for the days below (an Owner Premium shop just gets the Platinum tools, no expiry).</p>'+
   '<div class="grid"><label>Shop number<input id="tcAdPlM" type="tel" inputmode="numeric" maxlength="13" placeholder="10-digit number"></label><label>Days<input id="tcAdPlD" type="number" min="1" value="365"></label></div>'+
