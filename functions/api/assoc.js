@@ -85,7 +85,7 @@ const inSub = (A, com) => !A.sub || A.sub.has(String(com || ""));
 /* who is this person for this organisation? */
 async function accessOf(env, pid, mobile) {
   const p = await env.DB.prepare("SELECT id, business_name, business_type, plan, plan_expires_at, platinum, mobile1, mobile2 FROM travel_partners WHERE id=?").bind(pid).first();
-  if (!p || p.business_type !== "association") return { acc: null };
+  if (!p || !BOOK_TYPES.includes(p.business_type)) return { acc: null };
   const lvl = planLevel(p), me = phone10(mobile);
   const roles = ((await env.DB.prepare("SELECT data, ph FROM assoc_rec WHERE pid=? AND kind='role' AND del=0").bind(pid).all()).results || [])
     .map((r) => { try { return Object.assign(JSON.parse(r.data), { ph: r.ph }); } catch (e) { return null; } }).filter((r) => r && active(r));
@@ -126,7 +126,8 @@ function summaryOf(kind, d) {
   if (kind === "com") return (d.name || "") + (d.lvl ? " (" + d.lvl + ")" : "") + (+d.share > 0 ? " share " + d.share + "%" : "");
   return "";
 }
-const TYPES = ["taxi", "shg", "club", "res", "other"];
+const TYPES = ["taxi", "shg", "club", "res", "other", "class"];   /* class: classes / tuition / coaching (2026-12-03) */
+const BOOK_TYPES = ["association", "classes"];   /* business categories that keep this book: associations and (2026-12-03) classes / tuition / coaching */
 function cleanCfg(c, old) {   /* the settings of a book (phase 3: kind of organisation, weekly thrift, vehicle rule) */
   c = c || {}; old = old || {};
   return JSON.stringify({ org: clean(c.org, 80), type: TYPES.includes(c.type) ? c.type : "other", amt: +c.amt || 0, per: c.per === "y" ? "y" : (c.per === "w" ? "w" : "m"), start: clean(c.start, 7),
@@ -163,7 +164,9 @@ async function writeRec(env, pid, by, kind, id, data, del, org, A) {
       if (!A.sub.has(parent) || (A.scope || []).includes(id) || (old && !A.sub.has(String(od.parent || "")))) return { ok: false, error: "out_of_scope" };
     }
     if (!old && Object.keys(par).length >= MAX_COMS) return { ok: false, error: "com_limit" };
+    const fee = Math.round((+d.fee || 0) * 100) / 100;   /* classes: the fee of a centre / batch */
     d = { name: clean(d.name, 60), lvl: clean(d.lvl, 30), parent, share: Math.min(100, Math.max(0, +d.share || 0)), openCash: +d.openCash || 0, openBank: +d.openBank || 0 };
+    if (fee > 0 && fee < 10000000) d.fee = fee;
     if (!d.name) return { ok: false, error: "bad_record" };
   } else if (kind === "pay") {
     const mc = await memberCom(env, pid, (old ? od : d).mid);
@@ -249,7 +252,7 @@ export async function onRequestPost({ request, env }) {
     for (const r of rr) {
       let d = {}; try { d = JSON.parse(r.data); } catch (e) {}
       if (!active(d) || seen[r.pid]) continue;
-      const p = await env.DB.prepare("SELECT business_name, mobile1, mobile2 FROM travel_partners WHERE id=? AND business_type='association'").bind(r.pid).first();
+      const p = await env.DB.prepare("SELECT business_name, mobile1, mobile2 FROM travel_partners WHERE id=? AND business_type IN ('association','classes')").bind(r.pid).first();
       if (!p) continue;
       let cn = "";
       if (d.com) { const c = await env.DB.prepare("SELECT data FROM assoc_rec WHERE pid=? AND kind='com' AND id=? AND del=0").bind(r.pid, String(d.com)).first(); try { cn = c ? JSON.parse(c.data).name || "" : ""; } catch (e) {} }
@@ -259,10 +262,19 @@ export async function onRequestPost({ request, env }) {
     const mm = (await env.DB.prepare("SELECT pid, id, data FROM assoc_rec WHERE kind='member' AND del=0 AND ph=? LIMIT 20").bind(me || "-").all()).results || [];
     for (const m of mm) {
       const p = await env.DB.prepare("SELECT business_name, plan, plan_expires_at, platinum, business_type FROM travel_partners WHERE id=?").bind(m.pid).first();
-      if (!p || p.business_type !== "association" || planLevel(p) < 3) continue;
+      if (!p || !BOOK_TYPES.includes(p.business_type) || planLevel(p) < 3) continue;
       const o = await env.DB.prepare("SELECT cfg FROM assoc_org WHERE pid=?").bind(m.pid).first();
       const pays = ((await env.DB.prepare("SELECT data FROM assoc_rec WHERE pid=? AND kind='pay' AND del=0 AND json_extract(data,'$.mid')=? ORDER BY rev DESC LIMIT 60").bind(m.pid, m.id).all()).results || []).map((x) => JSON.parse(x.data));
       let cfg = {}; try { cfg = JSON.parse((o && o.cfg) || "{}"); } catch (e) {}
+      let md = {}; try { md = JSON.parse(m.data); } catch (e) {}
+      if (cfg.type === "class" && md.com) {   /* classes: the fee of the student's centre / batch (the nearest one above with a fee) */
+        let x = String(md.com), n = 0;
+        while (x && n < 30) {
+          const c = await env.DB.prepare("SELECT data FROM assoc_rec WHERE pid=? AND kind='com' AND id=? AND del=0").bind(m.pid, x).first();
+          let cd = null; try { cd = c ? JSON.parse(c.data) : null; } catch (e) {}
+          if (!cd) break; if (+cd.fee > 0) { cfg.amt = +cd.fee; break; } x = String(cd.parent || ""); n++;
+        }
+      }
       mem.push({ pid: m.pid, org: cfg.org || p.business_name, cfg: { type: cfg.type, amt: cfg.amt, per: cfg.per, start: cfg.start, inclVeh: cfg.inclVeh, extraVeh: cfg.extraVeh }, member: JSON.parse(m.data), pays });
     }
     return j({ ok: true, orgs, member: mem });
