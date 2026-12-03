@@ -896,6 +896,17 @@ const MARKERS = [
   ["privacy.html", "vehicle businesses", "Privacy policy: SOS is for vehicle businesses only"],
   ["privacy.html", "Grievance Officer", "Privacy Policy: operator Mrithasanjeevani Group, Grievance Officer, deletion, retention"],
   ["terms.html", "Grievance Officer", "Terms: operator, complaints, SOS limits, business duties"],
+  ["src/tc-assoc.js", "var CTYPE=\"classes\"", "Business category Classes / Tuition / Coaching (karate, dance, music) with the association book"],
+  ["src/tc-assoc.js", "function classWords", "Class book: student / parent / centre / fee words"],
+  ["src/tc-assoc.js", "tcAsFpar", "Class book: parent's name and phone (receipts to the parent)"],
+  ["src/tc-assoc.js", "Collect another fee", "Class book: admission / grading / uniform / tour fee of a student, WhatsApp receipt"],
+  ["src/tc-assoc2.js", "EXPC", "Class book: rent, electricity, teachers' pay, vehicle, tour expense"],
+  ["src/tc-assoc2.js", "function eventBox", "Reports: income / expense of each tour / event"],
+  ["src/tc-assoc4.js", "tcAsCf", "Class book: fee of each centre / batch"],
+  ["functions/api/assoc.js", "BOOK_TYPES", "Server: classes business keeps the cloud book"],
+  ["functions/api/assoc.js", "d.fee = fee", "Server: centre / batch fee kept"],
+  ["functions/api/upgrade.js", "businessType === \"classes\"", "Classes: association book prices"],
+  ["src/tc-regdocs.js", "/src/tc-assoc.js?v=20261203d", "tc-regdocs loads the classes-aware association book"],
 ];
 
 /* ---------- helpers ---------- */
