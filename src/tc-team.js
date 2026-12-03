@@ -4,7 +4,12 @@
    The owner adds a person (name + Office or Driver) and gets a one-time 6-digit join code (24 hours); "New code" makes another one
    (the old phone is unbound); a switch turns the person off / on at once; Remove takes the person out (his entries stay in the book).
    The plan decides how many: Premium 1 office + 4 drivers, Platinum 4 + 20 (admin can change; a bigger team is set by hand).
-   Server: functions/api/team.js. The staff side (join, enquiry / booking entry, driver's trips, km, expenses, money) is delivery 2.
+   Server: functions/api/team.js.
+   STAFF SIDE (delivery 2, 2026-12-03): Menu > "Join a team" (and a link on the customer home - staff may be customer accounts): the owner's
+   number + the 6-digit code. Then "Open team": Office - Enquiries / Bookings lists, + Enquiry, + Booking, money received; Driver - only
+   his trips (the owner gives them, delivery 3): call the customer, start / end km, expenses, money collected; own entries can be changed
+   for 15 minutes (the server checks). Every entry is kept in a queue on the phone (localStorage tc_team_q) until the server has it, so
+   nothing typed is lost without internet; the book itself is cached (tc_team_book) and only new rows are fetched.
    Nothing of the owner's own bills, quotations, trips, profit or accounts is sent anywhere by this file.
    ========================================================================== */
 (function(){
@@ -101,15 +106,273 @@ window.tcTeamRemove=function(sid){
  api("staff_remove",{sid:sid}).then(function(x){ if(!x.j.ok) say(errText(x)); window.tcTeamOpen(); });
 };
 
-/* Menu: "Team - office staff & drivers" for vehicle-business owners */
+/* =========================== STAFF SIDE =========================== */
+function T(){ try{ var t=JSON.parse(localStorage.getItem("tc_team")||"null"), u=user(); return t&&u&&String(t.me)===String(u.mobile)?t:null; }catch(e){ return null; } }
+function sapi(action,body){   /* a staff call: the server finds the staff row from this phone + header X-TC-Team */
+ var t=T(); if(!t) return Promise.resolve({s:0,j:{ok:false,error:"no_team"}});
+ return fetch("/api/team?action="+action,{method:"POST",headers:{"content-type":"application/json","X-TC-Team":t.owner},body:JSON.stringify(body||{})})
+  .then(function(r){ return r.json().then(function(j){ return {s:r.status,j:j||{}}; },function(){ return {s:r.status,j:{}}; }); },function(){ return {s:0,j:{ok:false,error:"network"}}; });
+}
+var BK="tc_team_book", QK="tc_team_q";
+function book(){ try{ var b=JSON.parse(localStorage.getItem(BK)||"null"), t=T(); return b&&t&&b.owner===t.owner&&b.sid===t.sid?b:null; }catch(e){ return null; } }
+function saveBook(b){ try{ localStorage.setItem(BK,JSON.stringify(b)); }catch(e){} }
+function queue(){ try{ var q=JSON.parse(localStorage.getItem(QK)||"[]"); return Array.isArray(q)?q:[]; }catch(e){ return []; } }
+function saveQueue(q){ try{ localStorage.setItem(QK,JSON.stringify(q)); }catch(e){} }
+function rid(p){ var a=new Uint8Array(4); crypto.getRandomValues(a); return p+Date.now().toString(36)+[].map.call(a,function(b){ return ("0"+b.toString(16)).slice(-2); }).join(""); }
+function today(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function num(v){ var n=parseFloat(String(v==null?"":v).replace(/[^0-9.]/g,"")); return isFinite(n)?n:null; }
+
+/* new entry: into the queue first (kept on the phone until the server has it), then sent */
+function addRec(k,d,x){
+ var t=T(); if(!t) return;
+ var r={id:rid(k),k:k,d:d||"",ts:new Date().toISOString(),x:x,owner:t.owner,sid:t.sid,by:t.sid,bn:t.name,mine:1,at:Date.now(),seq:0};
+ var q=queue(); q.push(r); saveQueue(q);
+ flush().then(function(){ var m=document.getElementById("modal"); if(document.getElementById("tcTeamTop")&&m&&!m.classList.contains("hidden")) window.tcTeamStaff(); });
+ return r;
+}
+var flushing=false;
+function flush(){
+ var t=T(), q=queue().filter(function(r){ return t&&r.owner===t.owner&&r.sid===t.sid; });
+ if(!q.length||flushing) return Promise.resolve();
+ flushing=true;
+ var part=q.slice(0,80);
+ return sapi("push",{records:part.map(function(r){ return {id:r.id,k:r.k,d:r.d,ts:r.ts,x:r.x}; })}).then(function(x){
+  flushing=false;
+  if(!x.j.ok){ if(x.j.error==="plan_ended"||x.j.error==="staff_unknown") showGone(x.j.error); return; }
+  /* sent: saved, already there, or refused for good (not allowed) - take them out of the queue; refused ones are told */
+  if(x.j.rejected) say(B(x.j.rejected+" entry(ies) not accepted (time to change is over, or not allowed)",x.j.rejected+" എൻട്രി സ്വീകരിച്ചില്ല (തിരുത്താനുള്ള സമയം കഴിഞ്ഞു, അല്ലെങ്കിൽ അനുവാദമില്ല)"));
+  var sent={}; part.forEach(function(r){ sent[r.id]=1; });
+  /* the server has them: keep a local copy in the book (seq 0) until the next pull brings the server's row, so nothing disappears */
+  var bk=book()||{owner:t.owner,sid:t.sid,since:0,rows:[]}, inb={}; bk.rows.forEach(function(r){ inb[r.id]=1; });
+  part.forEach(function(r){ if(!inb[r.id]) bk.rows.push(Object.assign({},r,{seq:0,sent:1})); }); saveBook(bk);
+  saveQueue(queue().filter(function(r){ return !sent[r.id]; }));
+  return pull();
+ },function(){ flushing=false; });
+}
+function pull(){
+ var t=T(); if(!t) return Promise.resolve();
+ var b=book()||{owner:t.owner,sid:t.sid,since:0,rows:[]};
+ return sapi("pull",{since:b.since}).then(function(x){
+  if(!x.j.ok){ if(x.j.error==="plan_ended"||x.j.error==="staff_unknown") showGone(x.j.error); return; }
+  var at={}; b.rows.forEach(function(r,i){ at[r.id]=i; });
+  (x.j.rows||[]).forEach(function(r){ if(at[r.id]==null){ at[r.id]=b.rows.length; b.rows.push(r); } else if(!b.rows[at[r.id]].seq) b.rows[at[r.id]]=r; });
+  b.since=x.j.next||b.since; b.edit_min=x.j.edit_min||15; saveBook(b);
+  if(x.j.more) return pull();
+ });
+}
+function showGone(err){
+ modal('<h3 style="margin:0 0 6px">'+E(B("Team","ടീം"))+'</h3><p>'+E(err==="plan_ended"?B("The team is paused - the owner's plan has ended. Everything you entered is kept.","ടീം താൽക്കാലികമായി നിർത്തി - ഉടമയുടെ പ്ലാൻ കഴിഞ്ഞു. നിങ്ങൾ ചേർത്തതെല്ലാം സുരക്ഷിതമാണ്."):B("This phone is no longer in the team (the owner switched it off or made a new code).","ഈ ഫോൺ ഇപ്പോൾ ടീമിൽ ഇല്ല (ഉടമ ഓഫാക്കി, അല്ലെങ്കിൽ പുതിയ കോഡ് ഉണ്ടാക്കി)."))+'</p><div class="actions"><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>');
+}
+/* the records as they are now: changes (u) applied in order, cancels marked, entries of a trip grouped under it */
+function state(){
+ var b=book(), rows=(b?b.rows:[]).concat(queue().filter(function(r){ var t=T(); return t&&r.owner===t.owner&&r.sid===t.sid; }));
+ rows.sort(function(a,c){ return (a.seq||9e15)-(c.seq||9e15)||(a.at||0)-(c.at||0); });
+ var by={}, kids={}, out=[];
+ rows.forEach(function(r){
+  if(r.k==="q"||r.k==="b"){ by[r.id]={id:r.id,k:r.k,d:r.d,x:Object.assign({},r.x),by:r.by,bn:r.bn,at:r.at,seq:r.seq,sent:r.sent,cancel:false}; out.push(by[r.id]); }
+ });
+ rows.forEach(function(r){
+  var ref=r.x&&r.x.ref; if(!ref) return;
+  if(r.k==="u"){ if(by[ref]){ var f=Object.assign({},r.x.f||{}); if(f.d){ by[ref].d=f.d; } delete f.d; Object.assign(by[ref].x,f); } else { /* change of a km / expense / money entry */ (kids[ref+"#u"]=kids[ref+"#u"]||[]).push(r); } }
+  else if(r.k==="c"){ if(by[ref]) by[ref].cancel=true; }
+  else { var e={id:r.id,k:r.k,x:Object.assign({},r.x),by:r.by,bn:r.bn,at:r.at,seq:r.seq,sent:r.sent}; (kids[ref]=kids[ref]||[]).push(e); }
+ });
+ Object.keys(kids).forEach(function(k){ if(k.indexOf("#u")<0) kids[k].forEach(function(e){ (kids[e.id+"#u"]||[]).forEach(function(u){ Object.assign(e.x,u.x.f||{}); }); }); });
+ return {list:out,kids:kids};
+}
+function canEdit(rec){ var t=T(), b=book(); return t&&rec.by===t.sid&&(Date.now()-(rec.at||Date.now()))<((b&&b.edit_min)||15)*60000; }
+
+var timer=null;
+window.tcTeamJoin=function(){
+ var t=T();
+ if(t){ window.tcTeamStaff(); return; }
+ modal('<h3 style="margin:0 0 6px">'+E(B("Join a team","ടീമിൽ ചേരുക"))+'</h3>'+
+  '<p class="muted" style="font-size:13px">'+E(B("For office staff and drivers of a taxi / travel business. Ask the owner for a join code.","ടാക്സി / ട്രാവൽ ബിസിനസ്സിലെ ഓഫീസ് സ്റ്റാഫിനും ഡ്രൈവർമാർക്കും. ഉടമയോട് ജോയിൻ കോഡ് ചോദിക്കുക."))+'</p>'+
+  '<label>'+E(B("Owner's mobile number","ഉടമയുടെ മൊബൈൽ നമ്പർ"))+'<input id="tcTjO" type="tel" inputmode="numeric" maxlength="13"></label>'+
+  '<label>'+E(B("6-digit code","6 അക്ക കോഡ്"))+'<input id="tcTjC" type="tel" inputmode="numeric" maxlength="6" style="letter-spacing:4px;font-size:20px"></label>'+
+  '<div id="tcTjErr" style="color:#a12d2d;font-size:13px;min-height:18px"></div>'+
+  '<div class="actions"><button onclick="closeModal()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamJoinGo()">'+E(B("Join","ചേരുക"))+'</button></div>');
+};
+window.tcTeamJoinGo=function(){
+ var o=((document.getElementById("tcTjO")||{}).value||"").replace(/\D/g,"").slice(-10), c=((document.getElementById("tcTjC")||{}).value||"").replace(/\D/g,""), err=document.getElementById("tcTjErr");
+ if(o.length!==10||c.length!==6){ err.textContent=B("Type the owner's 10-digit number and the 6-digit code","ഉടമയുടെ 10 അക്ക നമ്പറും 6 അക്ക കോഡും നൽകുക"); return; }
+ err.textContent=B("Joining…","ചേരുന്നു…");
+ api("join",{owner:o,code:c}).then(function(x){
+  if(!x.j.ok){ err.textContent=x.j.error==="slow_down"?B("Too many tries - wait 15 minutes","പലതവണ ശ്രമിച്ചു - 15 മിനിറ്റ് കഴിഞ്ഞ് ശ്രമിക്കുക"):x.j.error==="plan_ended"?B("The owner's plan does not include a team now","ഉടമയുടെ പ്ലാനിൽ ഇപ്പോൾ ടീം ഇല്ല"):B("The number or the code is not right (a code works once, for 24 hours)","നമ്പറോ കോഡോ ശരിയല്ല (കോഡ് ഒരു തവണ, 24 മണിക്കൂർ മാത്രം)"); return; }
+  var u=user()||{};
+  try{ localStorage.setItem("tc_team",JSON.stringify({owner:x.j.owner,owner_name:x.j.owner_name||"",sid:x.j.sid,name:x.j.name,role:x.j.role,me:String(u.mobile)})); localStorage.removeItem(BK); }catch(e){}
+  say(B("You are in the team as "+x.j.name,x.j.name+" ആയി ടീമിൽ ചേർന്നു"));
+  pull().then(window.tcTeamStaff);
+ });
+};
+window.tcTeamLeave=function(){
+ var t=T(); if(!t) return;
+ if(queue().length&&!confirm(B("Some entries are not sent yet (no internet). Leave anyway? They stay on this phone and are sent if you join again.","ചില എൻട്രികൾ ഇതുവരെ അയച്ചിട്ടില്ല (ഇന്റർനെറ്റ് ഇല്ല). എന്നാലും ഒഴിവാകട്ടെ? അവ ഈ ഫോണിൽ ഉണ്ടാകും, വീണ്ടും ചേർന്നാൽ അയക്കും."))) return;
+ if(!confirm(B("Leave the team on this phone?","ഈ ഫോണിൽ ടീമിൽ നിന്ന് ഒഴിവാകട്ടെ?"))) return;
+ try{ localStorage.removeItem("tc_team"); localStorage.removeItem(BK); }catch(e){}
+ closeModal(); say(B("Left the team","ടീമിൽ നിന്ന് ഒഴിവായി"));
+};
+
+var tab="";
+function fmtD(d){ if(!d) return ""; var p=d.split("-"); return p.length===3?p[2]+"-"+p[1]+"-"+p[0]:d; }
+function money(v){ var n=num(v); return n==null?"":"₹"+n.toLocaleString("en-IN"); }
+function telLink(m){ m=String(m||"").replace(/[^0-9+]/g,""); return m?'<a href="tel:'+E(m)+'" style="font-weight:700;color:#0b7a4b">📞 '+E(m)+'</a>':""; }
+var XT={fuel:B("Fuel","ഇന്ധനം"),toll:B("Toll","ടോൾ"),parking:B("Parking","പാർക്കിംഗ്"),bata:B("Bata / food","ബാറ്റ / ഭക്ഷണം"),other:B("Other","മറ്റുള്ളവ")};
+function kidLine(e){
+ var x=e.x, t="";
+ if(e.k==="k") t="🛣 "+B("Km","KM")+": "+(x.s!=null?x.s:"-")+" → "+(x.e!=null?x.e:"-")+(num(x.s)!=null&&num(x.e)!=null?" ("+(num(x.e)-num(x.s))+" km)":"");
+ if(e.k==="x") t="⛽ "+(XT[x.t]||x.t||"")+" "+money(x.a)+(x.nt?" · "+x.nt:"");
+ if(e.k==="p") t="💰 "+B("Collected","വാങ്ങിയത്")+" "+money(x.a)+" "+(x.m==="upi"?"UPI":B("cash","ക്യാഷ്"));
+ var mine=canEdit(e);
+ return '<div style="font-size:13px;padding:3px 0;display:flex;gap:6px;align-items:center"><span style="flex:1">'+E(t)+(e.bn?' <span class="muted" style="font-size:11.5px">· '+E(e.bn)+'</span>':'')+(e.seq||e.sent?'':' <span style="color:#b26a00;font-size:11px">('+E(B("not sent yet","അയച്ചിട്ടില്ല"))+')</span>')+'</span>'+
+  (mine?'<button style="padding:3px 8px;font-size:12px" onclick="tcTeamEdit(\''+E(e.id)+'\')">'+E(B("Change","തിരുത്തുക"))+'</button>':'')+'</div>';
+}
+function card(r,kids){
+ var x=r.x, t=T();
+ var head='<b>'+E(fmtD(r.d)||"")+(x.tm?" "+E(x.tm):"")+'</b> '+(r.cancel?'<span style="color:#a12d2d;font-weight:700">'+E(B("CANCELLED","റദ്ദാക്കി"))+'</span>':'');
+ var route=[x.fr,x.to].filter(Boolean).join(" → ");
+ var h='<div style="border:1px solid #e3eef3;border-radius:12px;padding:10px;margin:8px 0;'+(r.cancel?'opacity:.55':'')+'">'+
+  '<div style="display:flex;justify-content:space-between;gap:8px"><div>'+head+'<div style="font-weight:700">'+E(x.cn||B("(no name)","(പേരില്ല)"))+'</div>'+(route?'<div style="font-size:13px">'+E(route)+'</div>':'')+
+  '<div style="font-size:12.5px;color:#5d6d7a">'+E([x.vh,x.pax?(x.pax+" "+B("people","പേർ")):""].filter(Boolean).join(" · "))+'</div></div>'+
+  '<div style="text-align:right;font-size:13px">'+(x.amt!=null?'<div>'+E(money(x.amt))+'</div>':'')+(x.col!=null?'<div style="color:#0b7a4b;font-weight:700">'+E(B("Collect ","വാങ്ങേണ്ടത് ")+money(x.col))+'</div>':'')+'</div></div>'+
+  (x.cm?'<div style="margin-top:4px">'+telLink(x.cm)+'</div>':'')+(x.nt?'<div style="font-size:12.5px;margin-top:3px">'+E(x.nt)+'</div>':'')+
+  '<div class="muted" style="font-size:11.5px;margin-top:2px">'+E(B("By ","ചേർത്തത്: ")+(r.by==="owner"?B("owner","ഉടമ"):(r.bn||"")))+(r.seq||r.sent?'':' · <span style="color:#b26a00">'+E(B("not sent yet","അയച്ചിട്ടില്ല"))+'</span>')+'</div>'+
+  (kids||[]).map(kidLine).join("");
+ if(!r.cancel&&r.k==="b"){
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+
+   (t.role==="driver"?'<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamKm(\''+E(r.id)+'\')">🛣 '+E(B("Km","KM"))+'</button>':'')+
+   '<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamExp(\''+E(r.id)+'\')">⛽ '+E(B("Expense","ചെലവ്"))+'</button>'+
+   '<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamPay(\''+E(r.id)+'\')">💰 '+E(t.role==="driver"?B("Collected","വാങ്ങിയത്"):B("Money received","കിട്ടിയ പണം"))+'</button>'+
+   (canEdit(r)?'<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamEdit(\''+E(r.id)+'\')">'+E(B("Change","തിരുത്തുക"))+'</button>':'')+'</div>';
+ } else if(!r.cancel&&canEdit(r)) h+='<div style="margin-top:6px"><button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamEdit(\''+E(r.id)+'\')">'+E(B("Change","തിരുത്തുക"))+'</button></div>';
+ return h+'</div>';
+}
+window.tcTeamStaff=function(){
+ var t=T(); if(!t){ window.tcTeamJoin(); return; }
+ var S=state(), list=S.list.slice().sort(function(a,c){ return String(c.d||"").localeCompare(String(a.d||""))||(c.at||0)-(a.at||0); });
+ if(!tab) tab=t.role==="driver"?"b":"b";
+ var shown=list.filter(function(r){ return r.k===tab; });
+ var up=list.filter(function(r){ return r.k==="b"&&!r.cancel&&String(r.d||"")>=today(); }), old=shown.filter(function(r){ return !(r.k==="b"&&!r.cancel&&String(r.d||"")>=today()); });
+ var q=queue().length;
+ var body=t.role==="driver"?
+  ((up.length?'<div style="font-weight:800;font-size:12px;color:#0b6b78;margin-top:6px">'+E(B("MY TRIPS - TODAY & COMING","എന്റെ ട്രിപ്പുകൾ - ഇന്നും വരുന്നവയും"))+'</div>'+up.reverse().map(function(r){ return card(r,S.kids[r.id]); }).join(""):'<p class="muted" style="font-size:13px">'+E(B("No trips given to you yet. The owner gives trips to drivers.","ഇതുവരെ ട്രിപ്പ് ഏൽപ്പിച്ചിട്ടില്ല. ഉടമയാണ് ഡ്രൈവർമാർക്ക് ട്രിപ്പ് ഏൽപ്പിക്കുന്നത്."))+'</p>')+
+   (old.length?'<div style="font-weight:800;font-size:12px;color:#6a7a87;margin-top:10px">'+E(B("EARLIER","മുമ്പത്തേത്"))+'</div>'+old.slice(0,30).map(function(r){ return card(r,S.kids[r.id]); }).join(""):""))
+  :('<div style="display:flex;gap:6px;margin:6px 0"><button class="'+(tab==="b"?"primary":"")+'" style="flex:1;padding:8px" onclick="tcTeamTab(\'b\')">'+E(B("Bookings","ബുക്കിംഗുകൾ"))+'</button><button class="'+(tab==="q"?"primary":"")+'" style="flex:1;padding:8px" onclick="tcTeamTab(\'q\')">'+E(B("Enquiries","എൻക്വയറികൾ"))+'</button></div>'+
+   '<button class="primary" style="width:100%;margin-bottom:4px" onclick="tcTeamNew(\''+tab+'\')">+ '+E(tab==="b"?B("New booking","പുതിയ ബുക്കിംഗ്"):B("New enquiry","പുതിയ എൻക്വയറി"))+'</button>'+
+   (shown.length?shown.slice(0,60).map(function(r){ return card(r,S.kids[r.id]); }).join(""):'<p class="muted" style="font-size:13px">'+E(B("Nothing yet.","ഇതുവരെ ഒന്നുമില്ല."))+'</p>'));
+ modal('<div id="tcTeamTop" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><h3 style="margin:0">'+E(t.owner_name||B("Team","ടീം"))+'</h3>'+
+  '<div class="muted" style="font-size:12.5px">'+E(t.name+" · "+(t.role==="driver"?B("Driver","ഡ്രൈവർ"):B("Office","ഓഫീസ്")))+(q?' · <span style="color:#b26a00">'+E(B(q+" not sent yet",q+" അയക്കാനുണ്ട്"))+'</span>':'')+'</div></div>'+
+  '<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamRefresh()">⟳</button></div>'+body+
+  '<div class="actions" style="margin-top:10px"><button onclick="tcTeamLeave()" style="color:#a12d2d">'+E(B("Leave team","ടീം ഒഴിവാക്കുക"))+'</button><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>');
+ clearInterval(timer);
+ timer=setInterval(function(){   /* while the team screen is open: new entries every minute */
+  var m=document.getElementById("modal"); if(!m||m.classList.contains("hidden")||!document.getElementById("tcTeamTop")){ clearInterval(timer); return; }
+  flush().then(pull).then(function(){ if(document.getElementById("tcTeamTop")&&!document.getElementById("modal").classList.contains("hidden")) window.tcTeamStaff(); });
+ },60000);
+};
+window.tcTeamTab=function(k){ tab=k; window.tcTeamStaff(); };
+window.tcTeamRefresh=function(){ say(B("Updating…","പുതുക്കുന്നു…")); flush().then(pull).then(window.tcTeamStaff); };
+
+/* forms */
+function field(id,label,type,val,extra){ return '<label style="margin-bottom:8px">'+E(label)+'<input id="'+id+'" type="'+(type||"text")+'" value="'+E(val==null?"":val)+'" '+(extra||"")+'></label>'; }
+function v(id){ return ((document.getElementById(id)||{}).value||"").trim(); }
+window.tcTeamNew=function(k,edit){
+ var r=edit||{x:{},d:k==="b"?today():""}, x=r.x;
+ modal('<h3 style="margin:0 0 6px">'+E(edit?B("Change","തിരുത്തുക"):(k==="b"?B("New booking","പുതിയ ബുക്കിംഗ്"):B("New enquiry","പുതിയ എൻക്വയറി")))+'</h3>'+
+  field("tfCn",B("Customer name","കസ്റ്റമറുടെ പേര്"),"text",x.cn,'maxlength="60"')+
+  field("tfCm",B("Customer mobile","കസ്റ്റമറുടെ നമ്പർ"),"tel",x.cm,'inputmode="tel" maxlength="15"')+
+  '<div style="display:flex;gap:8px">'+field("tfD",B("Date","തീയതി"),"date",r.d)+field("tfTm",B("Time","സമയം"),"time",x.tm)+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfFr",B("From","എവിടെ നിന്ന്"),"text",x.fr,'maxlength="60"')+field("tfTo",B("To","എവിടേക്ക്"),"text",x.to,'maxlength="60"')+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfVh",B("Vehicle","വാഹനം"),"text",x.vh,'maxlength="40"')+field("tfPax",B("People","ആളുകൾ"),"number",x.pax,'min="0"')+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfAmt",B("Amount (Rs)","തുക (രൂ)"),"number",x.amt,'min="0"')+(k==="b"?field("tfAdv",B("Advance (Rs)","അഡ്വാൻസ് (രൂ)"),"number",x.adv,'min="0"'):"")+'</div>'+
+  field("tfNt",B("Note","കുറിപ്പ്"),"text",x.nt,'maxlength="200"')+
+  '<div class="actions"><button onclick="tcTeamStaff()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamNewGo(\''+k+'\''+(edit?',\''+E(edit.id)+'\'':'')+')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamNewGo=function(k,editId){
+ var x={cn:v("tfCn"),cm:v("tfCm").replace(/[^0-9+]/g,""),tm:v("tfTm"),fr:v("tfFr"),to:v("tfTo"),vh:v("tfVh"),pax:num(v("tfPax")),amt:num(v("tfAmt")),nt:v("tfNt")};
+ if(k==="b") x.adv=num(v("tfAdv"));
+ Object.keys(x).forEach(function(key){ if(x[key]===""||x[key]==null) delete x[key]; });
+ if(!x.cn&&!x.cm){ say(B("Give the customer's name or number","കസ്റ്റമറുടെ പേരോ നമ്പറോ നൽകുക")); return; }
+ var d=v("tfD"); if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d)) d="";
+ if(editId){ x.d=d; addRec("u","",{ref:editId,f:x}); } else addRec(k,d,x);
+ say(B("Saved","സേവ് ചെയ്തു")); tab=k; window.tcTeamStaff();
+};
+window.tcTeamKm=function(ref){
+ modal('<h3 style="margin:0 0 6px">🛣 '+E(B("Trip km","ട്രിപ്പ് KM"))+'</h3>'+field("tfS",B("Start km (meter)","തുടക്കത്തിലെ KM (മീറ്റർ)"),"number","",'min="0" inputmode="numeric"')+field("tfE",B("End km (meter) - add later if not yet","അവസാനത്തെ KM (മീറ്റർ) - ഇപ്പോൾ ഇല്ലെങ്കിൽ പിന്നീട്"),"number","",'min="0" inputmode="numeric"')+
+  '<div class="actions"><button onclick="tcTeamStaff()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamKmGo(\''+E(ref)+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamKmGo=function(ref){
+ var s=num(v("tfS")), e=num(v("tfE"));
+ if(s==null&&e==null){ say(B("Type the km","KM ടൈപ്പ് ചെയ്യുക")); return; }
+ if(s!=null&&e!=null&&e<s){ say(B("End km is less than start km","അവസാന KM തുടക്കത്തേക്കാൾ കുറവാണ്")); return; }
+ var x={ref:ref}; if(s!=null) x.s=s; if(e!=null) x.e=e;
+ addRec("k","",x); say(B("Saved","സേവ് ചെയ്തു")); window.tcTeamStaff();
+};
+window.tcTeamExp=function(ref){
+ modal('<h3 style="margin:0 0 6px">⛽ '+E(B("Expense","ചെലവ്"))+'</h3>'+
+  '<label style="margin-bottom:8px">'+E(B("Type","തരം"))+'<select id="tfT">'+Object.keys(XT).map(function(k){ return '<option value="'+k+'">'+E(XT[k])+'</option>'; }).join("")+'</select></label>'+
+  field("tfA",B("Amount (Rs)","തുക (രൂ)"),"number","",'min="0" inputmode="decimal"')+field("tfN",B("Note","കുറിപ്പ്"),"text","",'maxlength="100"')+
+  '<div class="actions"><button onclick="tcTeamStaff()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamExpGo(\''+E(ref)+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamExpGo=function(ref){
+ var a=num(v("tfA")); if(a==null||a<=0){ say(B("Type the amount","തുക ടൈപ്പ് ചെയ്യുക")); return; }
+ var x={ref:ref,t:v("tfT")||"other",a:a}, n=v("tfN"); if(n) x.nt=n;
+ addRec("x","",x); say(B("Saved","സേവ് ചെയ്തു")); window.tcTeamStaff();
+};
+window.tcTeamPay=function(ref){
+ modal('<h3 style="margin:0 0 6px">💰 '+E(B("Money","പണം"))+'</h3>'+field("tfA",B("Amount (Rs)","തുക (രൂ)"),"number","",'min="0" inputmode="decimal"')+
+  '<label style="margin-bottom:8px">'+E(B("How","എങ്ങനെ"))+'<select id="tfM"><option value="cash">'+E(B("Cash","ക്യാഷ്"))+'</option><option value="upi">UPI</option></select></label>'+
+  '<div class="actions"><button onclick="tcTeamStaff()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamPayGo(\''+E(ref)+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamPayGo=function(ref){
+ var a=num(v("tfA")); if(a==null||a<=0){ say(B("Type the amount","തുക ടൈപ്പ് ചെയ്യുക")); return; }
+ addRec("p","",{ref:ref,a:a,m:v("tfM")||"cash"}); say(B("Saved","സേവ് ചെയ്തു")); window.tcTeamStaff();
+};
+/* change an own entry (15 minutes): a booking / enquiry opens its form; km / expense / money a small form */
+window.tcTeamEdit=function(id){
+ var S=state(), r=S.list.filter(function(x){ return x.id===id; })[0];
+ if(r){ if(!canEdit(r)){ say(B("The 15 minutes to change are over - ask the owner","തിരുത്താനുള്ള 15 മിനിറ്റ് കഴിഞ്ഞു - ഉടമയോട് പറയുക")); return; } window.tcTeamNew(r.k,r); return; }
+ var e=null; Object.keys(S.kids).forEach(function(k){ (S.kids[k]||[]).forEach(function(x){ if(x.id===id) e=x; }); });
+ if(!e||!canEdit(e)){ say(B("The 15 minutes to change are over - ask the owner","തിരുത്താനുള്ള 15 മിനിറ്റ് കഴിഞ്ഞു - ഉടമയോട് പറയുക")); return; }
+ var f=e.k==="k"?field("teS",B("Start km","തുടക്ക KM"),"number",e.x.s)+field("teE",B("End km","അവസാന KM"),"number",e.x.e):field("teA",B("Amount (Rs)","തുക (രൂ)"),"number",e.x.a);
+ modal('<h3 style="margin:0 0 6px">'+E(B("Change","തിരുത്തുക"))+'</h3>'+f+'<div class="actions"><button onclick="tcTeamStaff()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamEditGo(\''+E(id)+'\',\''+e.k+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamEditGo=function(id,k){
+ var f={};
+ if(k==="k"){ var s=num(v("teS")), e=num(v("teE")); if(s!=null) f.s=s; if(e!=null) f.e=e; if(s!=null&&e!=null&&e<s){ say(B("End km is less than start km","അവസാന KM തുടക്കത്തേക്കാൾ കുറവാണ്")); return; } }
+ else { var a=num(v("teA")); if(a==null||a<=0){ say(B("Type the amount","തുക ടൈപ്പ് ചെയ്യുക")); return; } f.a=a; }
+ addRec("u","",{ref:id,f:f}); say(B("Saved","സേവ് ചെയ്തു")); window.tcTeamStaff();
+};
+/* send what is waiting when the internet comes back, and when the app opens */
+window.addEventListener("online",function(){ if(T()) flush(); });
+setTimeout(function(){ if(T()&&queue().length) flush(); },4000);
+
+/* customer home (customers have no Menu): "Join a team" / "Open team" link above the bottom links */
+(function(){
+ function place(){
+  var u=user(); if(!u||u.role==="owner") return;
+  var del=document.getElementById("tcDelLink"); if(!del||!del.parentNode) return;
+  var el=document.getElementById("tcTeamLink"), t=T(), txt=t?("👥 "+B("Open team","ടീം തുറക്കുക")+(t.owner_name?" - "+t.owner_name:"")):("👥 "+B("Driver / office staff of a travels? Join a team","ഒരു ട്രാവൽസിലെ ഡ്രൈവർ / ഓഫീസ് സ്റ്റാഫ് ആണോ? ടീമിൽ ചേരുക"));
+  if(!el){ el=document.createElement("div"); el.id="tcTeamLink"; el.style.cssText="text-align:center;margin:18px 0 0;font-size:13px;font-weight:700;color:#0b6b78;cursor:pointer"; el.onclick=function(){ T()?window.tcTeamStaff():window.tcTeamJoin(); }; }
+  if(el.textContent!==txt) el.textContent=txt;
+  if(el.nextSibling!==del) del.parentNode.insertBefore(el,del);
+ }
+ var tm=null, go=function(){ clearTimeout(tm); tm=setTimeout(function(){ try{ place(); }catch(e){} },250); };
+ var st=function(){ var a=document.getElementById("app"); if(a&&window.MutationObserver) new MutationObserver(go).observe(a,{childList:true,subtree:true}); go(); };
+ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",st); else st();
+})();
+
+/* Menu: owners of a vehicle business get "Team - office staff & drivers"; everybody gets "Join a team" / "Open team" + "Leave team" */
 var om=window.tcOpenMenu;
 if(typeof om==="function") window.tcOpenMenu=function(){
  var r=om.apply(this,arguments);
  try{
   var body=document.getElementById("modalBody");
-  if(isVehOwner()&&body&&!body.querySelector("#tcTeamMenu")&&typeof tcMenuItem==="function"){
+  if(user()&&body&&!body.querySelector("#tcTeamMenu")&&typeof tcMenuItem==="function"){
    var wrap=document.createElement("div"); wrap.id="tcTeamMenu";
-   wrap.innerHTML=tcMenuItem('<circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M2 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5"></path><path d="M14.5 15c.8-.4 1.6-.6 2.5-.6 2.7 0 5 1.6 5 4.6"></path>',B("Team - office staff & drivers","ടീം - ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും"),"closeModal();setTimeout(tcTeamOpen,300)");
+   var ic='<circle cx="8" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M2 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5"></path><path d="M14.5 15c.8-.4 1.6-.6 2.5-.6 2.7 0 5 1.6 5 4.6"></path>', t=T();
+   wrap.innerHTML=(isVehOwner()?tcMenuItem(ic,B("Team - office staff & drivers","ടീം - ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും"),"closeModal();setTimeout(tcTeamOpen,300)"):"")+
+    (t?tcMenuItem(ic,B("Open team","ടീം തുറക്കുക")+(t.owner_name?" - "+t.owner_name:""),"closeModal();setTimeout(function(){tcTeamRefresh()},300)"):tcMenuItem(ic,B("Join a team (driver / office staff)","ടീമിൽ ചേരുക (ഡ്രൈവർ / ഓഫീസ് സ്റ്റാഫ്)"),"closeModal();setTimeout(tcTeamJoin,300)"));
    var items=body.querySelectorAll('[onclick*="tcApplyUpdate"]'), at=items.length?items[0]:null;
    if(at&&at.parentNode) at.parentNode.insertBefore(wrap,at); else body.appendChild(wrap);
   }
