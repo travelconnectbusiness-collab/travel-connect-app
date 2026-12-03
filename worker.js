@@ -19,6 +19,7 @@ import { allowed as rlAllowed } from "./functions/api/_ratelimit.js";
 import { maybeRunExpirySweep, maybeRunDigestEvening } from "./functions/api/docs_expiry.js";
 import { onRequestPost as ownerDigestPost } from "./functions/api/owner_digest.js";
 import { onRequestPost as shopPost } from "./functions/api/shop.js";
+import { onRequestPost as teamPost } from "./functions/api/team.js";   /* team book: office staff + drivers of taxi / travel businesses (2026-12-03) */
 import { onRequestGet as deletionGet, onRequestPost as deletionPost } from "./functions/api/deletion.js";
 import { onRequestPost as adminBackupPost } from "./functions/api/admin_backup.js";
 import { onRequestPost as billRemindersPost, maybeRunBillReminders } from "./functions/api/bill_reminders.js";
@@ -126,6 +127,10 @@ async function handleApi(request, env, url, ctx) {
 
   if (url.pathname === "/api/shop") {
     if (request.method === "POST") return shopPost({ request, env });
+  }
+
+  if (url.pathname === "/api/team") {
+    if (request.method === "POST") return teamPost({ request, env });
   }
 
   if (url.pathname === "/api/deletion") {
