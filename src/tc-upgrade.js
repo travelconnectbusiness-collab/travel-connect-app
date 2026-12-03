@@ -529,12 +529,24 @@ window.tcAdLoadPriceBox=async function(){
   F("tcAdAsPl","Platinum (Rs / year)",s.price_assoc_platinum_year||"3000","Very big organisations (unions with district / taluk / unit levels): everything in Premium for the most members.","വളരെ വലിയ സംഘടനകൾ (ജില്ല / താലൂക്ക് / യൂണിറ്റ് തലങ്ങളുള്ള യൂണിയനുകൾ): Premium-ലെ എല്ലാം, ഏറ്റവും കൂടുതൽ അംഗങ്ങൾക്ക്.")+
   F("tcAdAsLpl","Members on Platinum",s.assoc_limit_platinum||"100000")+
   '</div>'+
+  G("5. Team - office staff & drivers (taxi / travel / auto / pickup)","5. ടീം - ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും (ടാക്സി / ട്രാവൽസ് / ഓട്ടോ / പിക്കപ്പ്)",
+    "Monthly and yearly plans alike. Office: enquiries & bookings (amounts only on his own). Driver: only his trips - km, expenses, money collected. No one sees profit, commission or accounts. Free / Plus: no team.",
+    "മാസ, വർഷ പ്ലാനുകൾക്ക് ഒരുപോലെ. ഓഫീസ്: എൻക്വയറി, ബുക്കിംഗ് (തുക സ്വന്തം എൻട്രികളിൽ മാത്രം). ഡ്രൈവർ: സ്വന്തം ട്രിപ്പുകൾ മാത്രം - KM, ചെലവ്, വാങ്ങിയ പണം. ലാഭം, കമ്മീഷൻ, കണക്ക് ആരും കാണില്ല. Free / Plus: ടീം ഇല്ല.")+
+  '<div class="grid">'+
+  F("tcAdTsP","Premium: office staff",s.team_staff_premium||"1")+
+  F("tcAdTdP","Premium: drivers",s.team_drivers_premium||"4")+
+  F("tcAdTsPl","Platinum: office staff",s.team_staff_platinum||"4")+
+  F("tcAdTdPl","Platinum: drivers",s.team_drivers_platinum||"20")+
+  '</div>'+
   G("UPI - where owners pay for a plan","UPI - ബിസിനസ്സുകാർ പ്ലാനിന് പണം അടയ്ക്കുന്നത്")+
   '<div class="grid">'+
   F("tcAdUpi","Your UPI ID",s.upi_id,"","",'placeholder="name@bank"')+
   F("tcAdUpiName","Name shown in the UPI app",s.upi_name,"","",'type="text"')+
   '</div>'+
   '<div class="actions"><button class="primary" onclick="tcAdSavePrices()">Save prices</button></div>'+
+  '<hr><b>Team by hand (bigger team for an agreed price)</b><p class="muted" style="font-size:12px">For one Premium / Platinum vehicle business: its own number of office staff and drivers (e.g. 10 + 100), instead of the plan\'s. Clear = back to the plan. · ഒരു ബിസിനസ്സിന് പ്രത്യേക എണ്ണം (ഉദാ. 10 + 100); Clear = പ്ലാനിലേത്.</p>'+
+  '<div class="grid"><label>Business number<input id="tcAdTmM" type="tel" inputmode="numeric" maxlength="13" placeholder="10-digit number"></label><label>Office staff<input id="tcAdTmS" type="number" min="0" value="10"></label><label>Drivers<input id="tcAdTmD" type="number" min="0" value="100"></label><label>Note (price agreed)<input id="tcAdTmN" maxlength="40" placeholder="Rs 5999 / year"></label></div>'+
+  '<div class="actions"><button class="primary" onclick="tcAdTeam(1)">Set</button><button onclick="tcAdTeam(0)">Clear</button><button onclick="tcAdTeam(2)">Check</button></div><div id="tcAdTmOut" class="muted" style="font-size:12.5px"></div>'+
   '<hr><b>Platinum by hand</b><p class="muted" style="font-size:12px">Give or take away Platinum for the business with this number (any kind of business). Giving it makes the plan Premium + Platinum for the days below (an Owner Premium shop just gets the Platinum tools, no expiry).</p>'+
   '<div class="grid"><label>Shop number<input id="tcAdPlM" type="tel" inputmode="numeric" maxlength="13" placeholder="10-digit number"></label><label>Days<input id="tcAdPlD" type="number" min="1" value="365"></label></div>'+
   '<div class="actions"><button class="primary" onclick="tcAdPlat(1)">Give Platinum</button><button onclick="tcAdPlat(0)">Remove Platinum</button></div>'+
@@ -549,6 +561,20 @@ window.tcAdSaveTwa=async function(){
  if(d.ok&&d.settings) document.querySelector("#tcAdTwa").value=d.settings.twa_sha256||"";
  say(d.ok?"Saved - Android checks it again within a few minutes":(d.error==="bad_fingerprint"?"Fingerprint looks wrong (32 pairs like AB:CD:..., at most 4)":"Could not save"));
 };
+/* team.js admin_limits / admin_get (2026-12-03): set = hand-set limits, clear = back to the plan, check = show */
+window.tcAdTeam=async function(mode){
+ const g=(i)=>(document.querySelector(i).value||"").trim(), m=g("#tcAdTmM").replace(/\D/g,"").slice(-10), out=document.querySelector("#tcAdTmOut");
+ if(m.length!==10){ say("Enter the 10-digit business number"); return; }
+ const body={token:adminToken(),mobile:m};
+ if(mode===1){ body.staff=g("#tcAdTmS"); body.drivers=g("#tcAdTmD"); body.note=g("#tcAdTmN"); }
+ if(mode===0) body.staff=-1;
+ let d={ok:false};
+ try{ const r=await fetch("/api/team?action="+(mode===2?"admin_get":"admin_limits"),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}); d=await r.json(); }catch(e){}
+ if(!d.ok){ say(d.error==="unauthorized"?"Session ended - log in again":"Could not save"); return; }
+ const L=d.limits||{}, U=d.used||{};
+ out.textContent=(L.vehicle?"":"No vehicle business with this number. ")+"Allowed: "+L.office+" office + "+L.driver+" drivers"+(L.hand?" (by hand"+(L.note?": "+L.note:"")+")":" (plan)")+" · in use: "+(U.office||0)+" + "+(U.driver||0)+(L.level<2?" · needs Premium / Platinum":"");
+ if(mode!==2) say("Saved");
+};
 window.tcAdPlat=async function(on){
  const m=(document.querySelector("#tcAdPlM").value||"").replace(/\D/g,""), days=document.querySelector("#tcAdPlD").value||"365";
  if(m.length<6){ say("Enter the shop number"); return; }
@@ -558,7 +584,7 @@ window.tcAdPlat=async function(on){
 };
 window.tcAdSavePrices=async function(){
  const g=(i)=>document.querySelector(i).value.trim();
- const d=await postJson("save_settings",{token:adminToken(),settings:{price_plus_month:g("#tcAdP1"),price_platinum_month:g("#tcAdP3m"),price_plus_year_vehicle:g("#tcAdP1y"),price_premium_year_vehicle:g("#tcAdP2y"),price_platinum_year_vehicle:g("#tcAdP3y"),price_premium_month:g("#tcAdP2"),price_plus_year:g("#tcAdP3"),price_premium_year:g("#tcAdP4"),price_platinum_year:g("#tcAdP5"),upi_id:g("#tcAdUpi"),upi_name:g("#tcAdUpiName"),assoc_free_members:g("#tcAdAsF"),price_assoc_plus_year:g("#tcAdAsPp"),assoc_limit_plus:g("#tcAdAsLps"),price_assoc_premium_year:g("#tcAdAsP"),price_assoc_platinum_year:g("#tcAdAsPl"),assoc_limit_premium:g("#tcAdAsLp"),assoc_limit_platinum:g("#tcAdAsLpl")}});
+ const d=await postJson("save_settings",{token:adminToken(),settings:{price_plus_month:g("#tcAdP1"),price_platinum_month:g("#tcAdP3m"),price_plus_year_vehicle:g("#tcAdP1y"),price_premium_year_vehicle:g("#tcAdP2y"),price_platinum_year_vehicle:g("#tcAdP3y"),price_premium_month:g("#tcAdP2"),price_plus_year:g("#tcAdP3"),price_premium_year:g("#tcAdP4"),price_platinum_year:g("#tcAdP5"),upi_id:g("#tcAdUpi"),team_staff_premium:g("#tcAdTsP"),team_drivers_premium:g("#tcAdTdP"),team_staff_platinum:g("#tcAdTsPl"),team_drivers_platinum:g("#tcAdTdPl"),upi_name:g("#tcAdUpiName"),assoc_free_members:g("#tcAdAsF"),price_assoc_plus_year:g("#tcAdAsPp"),assoc_limit_plus:g("#tcAdAsLps"),price_assoc_premium_year:g("#tcAdAsP"),price_assoc_platinum_year:g("#tcAdAsPl"),assoc_limit_premium:g("#tcAdAsLp"),assoc_limit_platinum:g("#tcAdAsLpl")}});
  say(d.ok?"Saved":(d.error==="bad_upi"?"UPI ID looks wrong (name@bank)":"Could not save - prices must be whole numbers"));
 };
 if(typeof window.tcRenderPartnerPlans==="function"){
