@@ -66,7 +66,10 @@ window.tcTeamOpen=function(){
    B("Your plan: "+L.office+" office staff + "+L.driver+" drivers"+(L.hand?" (set for you)":"")+" · in use: "+used.office+" + "+used.driver,
      "നിങ്ങളുടെ പ്ലാൻ: "+L.office+" ഓഫീസ് സ്റ്റാഫ് + "+L.driver+" ഡ്രൈവർ"+(L.hand?" (പ്രത്യേകം അനുവദിച്ചത്)":"")+" · ഉപയോഗത്തിൽ: "+used.office+" + "+used.driver)
    :B("A team comes with Premium (1 office + 4 drivers) and Platinum (4 + 20). Menu › Verification & Plan.","ടീം Premium (1 ഓഫീസ് + 4 ഡ്രൈവർ), Platinum (4 + 20) പ്ലാനുകളിൽ. Menu › Verification & Plan.");
+  window.__tcTeamNames={}; S.forEach(function(p){ window.__tcTeamNames[p.sid]=p.name; });
+  try{ localStorage.setItem("tc_team_people",JSON.stringify({m:(user()||{}).mobile,list:S.map(function(p){ return {sid:p.sid,name:p.name,role:p.role,active:p.active}; })})); }catch(e){}
   modal('<h3 style="margin:0 0 4px">'+E(B("Team - office staff & drivers","ടീം - ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും"))+'</h3>'+
+   ownerTabs("people")+
    '<div style="font-size:12.5px;color:#455a69;margin-bottom:6px">'+E(limLine)+'</div>'+
    (lastCode||"")+
    (S.length?S.map(row).join(""):'<p class="muted" style="font-size:13px">'+E(B("No one yet.","ഇതുവരെ ആരുമില്ല."))+'</p>')+
@@ -105,6 +108,151 @@ window.tcTeamRemove=function(sid){
  if(!confirm(B("Remove "+p.name+" from the team? His entries stay in your book.",p.name+"-നെ ടീമിൽ നിന്ന് നീക്കട്ടെ? അയാൾ ചേർത്തവ നിങ്ങളുടെ ബുക്കിൽ നിലനിൽക്കും."))) return;
  api("staff_remove",{sid:sid}).then(function(x){ if(!x.j.ok) say(errText(x)); window.tcTeamOpen(); });
 };
+
+/* =========================== OWNER: THE TEAM BOOK (delivery 3) ===========================
+   Everything the team entered, with amounts and who entered it; the owner gives a booking to a driver (with an amount to collect),
+   cancels (kept, marked), adds bookings himself, and copies a team booking / enquiry into his own Enquiries (his phone's book, so his
+   quotation -> booking -> bill flow and his profit stay where they always were). Owner entries also wait in a queue (tc_team_oq)
+   until the server has them. Cached: tc_team_obook. */
+function ownerTabs(on){
+ var b=function(k,t){ return '<button class="'+(on===k?"primary":"")+'" style="flex:1;padding:8px" onclick="'+(k==="people"?"tcTeamOpen()":"tcTeamBook()")+'">'+E(t)+'</button>'; };
+ return '<div style="display:flex;gap:6px;margin:6px 0 8px">'+b("people",B("People","ആളുകൾ"))+b("book",B("Team book","ടീം ബുക്ക്"))+'</div>';
+}
+var OBK="tc_team_obook", OQK="tc_team_oq";
+function me(){ var u=user(); return u?String(u.mobile):""; }
+function obook(){ try{ var b=JSON.parse(localStorage.getItem(OBK)||"null"); return b&&b.m===me()?b:null; }catch(e){ return null; } }
+function oqueue(){ try{ var q=JSON.parse(localStorage.getItem(OQK)||"[]"); return Array.isArray(q)?q.filter(function(r){ return r.m===me(); }):[]; }catch(e){ return []; } }
+function setOq(q){ try{ var all=JSON.parse(localStorage.getItem(OQK)||"[]"); if(!Array.isArray(all)) all=[]; all=all.filter(function(r){ return r.m!==me(); }).concat(q); localStorage.setItem(OQK,JSON.stringify(all)); }catch(e){} }
+function people(){ try{ var p=JSON.parse(localStorage.getItem("tc_team_people")||"null"); return p&&String(p.m)===me()?p.list:[]; }catch(e){ return []; } }
+function pname(sid){ if(sid==="owner") return B("owner","ഉടമ"); var p=people().filter(function(x){ return x.sid===sid; })[0]; return p?p.name:""; }
+function oadd(k,d,x){
+ var r={id:rid(k),k:k,d:d||"",ts:new Date().toISOString(),x:x,m:me(),by:"owner",bn:"",at:Date.now(),seq:0};
+ var q=oqueue(); q.push(r); setOq(q);
+ return oflush().then(function(){ if(document.getElementById("tcTeamOTop")) window.tcTeamBook(true); });
+}
+var oflushing=false;
+function oflush(){
+ var q=oqueue(); if(!q.length||oflushing) return Promise.resolve();
+ oflushing=true; var part=q.slice(0,80);
+ return api("push",{records:part.map(function(r){ return {id:r.id,k:r.k,d:r.d,ts:r.ts,x:r.x}; })}).then(function(x){
+  oflushing=false; if(!x.j.ok) return;
+  var sent={}; part.forEach(function(r){ sent[r.id]=1; });
+  var b=obook()||{m:me(),since:0,rows:[],seen:0}, inb={}; b.rows.forEach(function(r){ inb[r.id]=1; });
+  part.forEach(function(r){ if(!inb[r.id]) b.rows.push(Object.assign({},r,{seq:0,sent:1})); });
+  try{ localStorage.setItem(OBK,JSON.stringify(b)); }catch(e){}
+  setOq(oqueue().filter(function(r){ return !sent[r.id]; }));
+  return opull();
+ },function(){ oflushing=false; });
+}
+function opull(){
+ var b=obook()||{m:me(),since:0,rows:[],seen:0};
+ return api("pull",{since:b.since}).then(function(x){
+  if(!x.j.ok) return;
+  var at={}; b.rows.forEach(function(r,i){ at[r.id]=i; });
+  (x.j.rows||[]).forEach(function(r){ if(at[r.id]==null){ at[r.id]=b.rows.length; b.rows.push(r); } else if(!b.rows[at[r.id]].seq) b.rows[at[r.id]]=r; });
+  b.since=x.j.next||b.since; try{ localStorage.setItem(OBK,JSON.stringify(b)); }catch(e){}
+  if(x.j.more) return opull();
+ });
+}
+function ostate(){ var b=obook(); return stateFrom((b?b.rows:[]).concat(oqueue())); }
+function copied(){ try{ return JSON.parse(localStorage.getItem("tc_team_copied")||"{}")||{}; }catch(e){ return {}; } }
+var otab="b";
+function sum(kids,k,f){ return (kids||[]).filter(function(e){ return e.k===k; }).reduce(function(a,e){ var n=num(e.x[f]); return a+(n||0); },0); }
+function ocard(r,kids,newSince){
+ var x=r.x, cp=copied()[r.id];
+ var route=[x.fr,x.to].filter(Boolean).join(" → ");
+ var km=(kids||[]).filter(function(e){ return e.k==="k"; }), run="";
+ km.forEach(function(e){ if(num(e.x.s)!=null&&num(e.x.e)!=null) run=(num(e.x.e)-num(e.x.s))+" km"; });
+ var exp=sum(kids,"x","a"), col=sum(kids,"p","a");
+ var isNew=(r.seq&&r.seq>newSince&&r.by!=="owner")||(kids||[]).some(function(e){ return e.seq>newSince&&e.by!=="owner"; });
+ var drivers=people().filter(function(p){ return p.role==="driver"; });
+ var h='<div style="border:1px solid '+(isNew?'#0b6b78':'#e3eef3')+';border-radius:12px;padding:10px;margin:8px 0;'+(r.cancel?'opacity:.55':'')+'">'+
+  '<div style="display:flex;justify-content:space-between;gap:8px"><div><b>'+E(fmtD(r.d)||"")+(x.tm?" "+E(x.tm):"")+'</b> '+(isNew?'<span style="background:#0b6b78;color:#fff;border-radius:6px;padding:0 6px;font-size:11px">'+E(B("NEW","പുതിയത്"))+'</span> ':'')+(r.cancel?'<span style="color:#a12d2d;font-weight:700">'+E(B("CANCELLED","റദ്ദാക്കി"))+'</span>':'')+
+  '<div style="font-weight:700">'+E(x.cn||"")+'</div>'+(route?'<div style="font-size:13px">'+E(route)+'</div>':'')+'<div style="font-size:12.5px;color:#5d6d7a">'+E([x.vh,x.pax?(x.pax+" "+B("people","പേർ")):""].filter(Boolean).join(" · "))+'</div></div>'+
+  '<div style="text-align:right;font-size:13px">'+(x.amt!=null?'<div><b>'+E(money(x.amt))+'</b></div>':'')+(x.adv!=null?'<div>'+E(B("Adv ","അഡ്വ ")+money(x.adv))+'</div>':'')+(x.col!=null?'<div style="color:#0b7a4b">'+E(B("Collect ","വാങ്ങേണ്ടത് ")+money(x.col))+'</div>':'')+'</div></div>'+
+  (x.cm?'<div style="margin-top:3px">'+telLink(x.cm)+'</div>':'')+(x.nt?'<div style="font-size:12.5px">'+E(x.nt)+'</div>':'')+
+  '<div class="muted" style="font-size:11.5px">'+E(B("By ","ചേർത്തത്: ")+(r.by==="owner"?B("you","നിങ്ങൾ"):(r.bn||pname(r.by))))+(r.seq||r.sent?'':' · '+B("not sent yet","അയച്ചിട്ടില്ല"))+'</div>'+
+  (kids||[]).map(function(e){ return kidLine(e); }).join("")+
+  ((run||exp||col)?'<div style="font-size:12.5px;font-weight:700;margin-top:4px">'+E([run,exp?B("Expenses ","ചെലവ് ")+money(exp):"",col?B("Collected ","വാങ്ങിയത് ")+money(col):""].filter(Boolean).join(" · "))+'</div>':'');
+ if(!r.cancel){
+  h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center">';
+  if(r.k==="b") h+='<select style="width:auto;padding:6px;font-size:12.5px" onchange="tcTeamGive(\''+E(r.id)+'\',this.value)"><option value="">'+E(B("Driver: none","ഡ്രൈവർ: ഇല്ല"))+'</option>'+drivers.map(function(p){ return '<option value="'+E(p.sid)+'"'+(x.drv===p.sid?" selected":"")+'>'+E(B("Driver: ","ഡ്രൈവർ: ")+p.name)+(p.active?"":" (off)")+'</option>'; }).join("")+'</select>'+
+   '<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamOEdit(\''+E(r.id)+'\')">'+E(B("Change","തിരുത്തുക"))+'</button>';
+  h+='<button style="padding:6px 10px;font-size:12.5px" onclick="tcTeamCopy(\''+E(r.id)+'\')"'+(cp?' disabled':'')+'>'+E(cp?B("✓ In my enquiries","✓ എന്റെ എൻക്വയറിയിൽ"):B("Copy to my enquiries","എന്റെ എൻക്വയറിയിലേക്ക്"))+'</button>'+
+   '<button style="padding:6px 10px;font-size:12.5px;color:#a12d2d" onclick="tcTeamCancel(\''+E(r.id)+'\')">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button></div>';
+ }
+ return h+'</div>';
+}
+window.tcTeamBook=function(noFetch){
+ var draw=function(){
+  var b=obook()||{seen:0}, S=ostate(), list=S.list.filter(function(r){ return r.k===otab; }).sort(function(a,c){ return String(c.d||"").localeCompare(String(a.d||""))||(c.at||0)-(a.at||0); });
+  var seen=b.seen||0, q=oqueue().length;
+  modal('<h3 id="tcTeamOTop" style="margin:0 0 4px">'+E(B("Team - office staff & drivers","ടീം - ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും"))+'</h3>'+ownerTabs("book")+
+   '<div style="display:flex;gap:6px;margin:0 0 6px"><button class="'+(otab==="b"?"primary":"")+'" style="flex:1;padding:7px;font-size:13px" onclick="tcTeamOTab(\'b\')">'+E(B("Bookings","ബുക്കിംഗുകൾ"))+'</button><button class="'+(otab==="q"?"primary":"")+'" style="flex:1;padding:7px;font-size:13px" onclick="tcTeamOTab(\'q\')">'+E(B("Enquiries","എൻക്വയറികൾ"))+'</button><button style="padding:7px 10px" onclick="tcTeamBook()">⟳</button></div>'+
+   (q?'<div style="color:#b26a00;font-size:12.5px">'+E(B(q+" not sent yet",q+" അയക്കാനുണ്ട്"))+'</div>':'')+
+   '<button class="primary" style="width:100%" onclick="tcTeamONew(\''+otab+'\')">+ '+E(otab==="b"?B("New booking (give to a driver)","പുതിയ ബുക്കിംഗ് (ഡ്രൈവർക്ക് ഏൽപ്പിക്കാൻ)"):B("New enquiry","പുതിയ എൻക്വയറി"))+'</button>'+
+   (list.length?list.slice(0,80).map(function(r){ return ocard(r,S.kids[r.id],seen); }).join(""):'<p class="muted" style="font-size:13px">'+E(B("Nothing yet. What your office staff and drivers enter comes here.","ഇതുവരെ ഒന്നുമില്ല. ഓഫീസ് സ്റ്റാഫും ഡ്രൈവർമാരും ചേർക്കുന്നവ ഇവിടെ വരും."))+'</p>')+
+   '<div class="actions" style="margin-top:10px"><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>');
+  /* everything shown now counts as seen */
+  var bb=obook(); if(bb){ var mx=0; bb.rows.forEach(function(r){ if(r.seq>mx) mx=r.seq; }); bb.seen=mx; try{ localStorage.setItem(OBK,JSON.stringify(bb)); }catch(e){} }
+ };
+ if(!people().length&&!noFetch){ api("staff_list").then(function(x){ if(x.j.ok) try{ localStorage.setItem("tc_team_people",JSON.stringify({m:me(),list:(x.j.staff||[]).map(function(p){ return {sid:p.sid,name:p.name,role:p.role,active:p.active}; })})); }catch(e){} }); }
+ draw();
+ if(!noFetch) oflush().then(opull).then(function(){ if(document.getElementById("tcTeamOTop")) draw(); });
+};
+window.tcTeamOTab=function(k){ otab=k; window.tcTeamBook(true); };
+window.tcTeamGive=function(id,sid){ oadd("u","",{ref:id,f:{drv:sid||""}}); say(sid?B("Given to "+pname(sid),pname(sid)+"-ന് ഏൽപ്പിച്ചു"):B("No driver now","ഇപ്പോൾ ഡ്രൈവർ ഇല്ല")); };
+window.tcTeamCancel=function(id){
+ if(!confirm(B("Cancel this? It stays in the book, marked cancelled, and the driver sees it cancelled.","ഇത് റദ്ദാക്കട്ടേ? ബുക്കിൽ 'റദ്ദാക്കി' എന്ന അടയാളത്തോടെ നിലനിൽക്കും, ഡ്രൈവർക്കും അങ്ങനെ കാണും."))) return;
+ oadd("c","",{ref:id});
+};
+/* into the owner's own Enquiries (his phone's book) - a normal new enquiry he can quote, book and bill as always */
+window.tcTeamCopy=function(id){
+ var r=ostate().list.filter(function(x){ return x.id===id; })[0]; if(!r) return;
+ if(typeof db!=="object"||!db||!Array.isArray(db.enquiries)||typeof save!=="function"){ say(B("Open the app's Enquiries once, then try again","ആപ്പിലെ Enquiries ഒരിക്കൽ തുറന്ന ശേഷം വീണ്ടും ശ്രമിക്കുക")); return; }
+ var x=r.x, c=copied(); if(c[id]){ say(B("Already in your enquiries","ഇതിനകം എൻക്വയറിയിൽ ഉണ്ട്")); return; }
+ db.enquiries.unshift({id:(crypto.randomUUID?crypto.randomUUID():rid("e")),name:x.cn||"",mobile:x.cm||"",pickup:x.fr||"",dest:x.to||"",type:"local",date:r.d||"",entryDate:today(),status:"new",created:new Date().toISOString(),
+  notes:[x.vh?("Vehicle: "+x.vh):"",x.pax?("People: "+x.pax):"",x.amt!=null?("Amount: "+x.amt):"",x.adv!=null?("Advance: "+x.adv):"",x.nt||"",(r.by!=="owner"?"From team: "+(r.bn||pname(r.by)):"")].filter(Boolean).join(" · "),teamRef:id});
+ save(); c[id]=1; try{ localStorage.setItem("tc_team_copied",JSON.stringify(c)); }catch(e){}
+ say(B("Added to your Enquiries","നിങ്ങളുടെ എൻക്വയറിയിൽ ചേർത്തു")); window.tcTeamBook(true);
+};
+window.tcTeamONew=function(k,edit){
+ var r=edit||{x:{},d:k==="b"?today():""}, x=r.x, drivers=people().filter(function(p){ return p.role==="driver"&&p.active; });
+ modal('<h3 style="margin:0 0 6px">'+E(edit?B("Change","തിരുത്തുക"):(k==="b"?B("New booking","പുതിയ ബുക്കിംഗ്"):B("New enquiry","പുതിയ എൻക്വയറി")))+'</h3>'+
+  field("tfCn",B("Customer name","കസ്റ്റമറുടെ പേര്"),"text",x.cn,'maxlength="60"')+field("tfCm",B("Customer mobile","കസ്റ്റമറുടെ നമ്പർ"),"tel",x.cm,'inputmode="tel" maxlength="15"')+
+  '<div style="display:flex;gap:8px">'+field("tfD",B("Date","തീയതി"),"date",r.d)+field("tfTm",B("Time","സമയം"),"time",x.tm)+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfFr",B("From","എവിടെ നിന്ന്"),"text",x.fr,'maxlength="60"')+field("tfTo",B("To","എവിടേക്ക്"),"text",x.to,'maxlength="60"')+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfVh",B("Vehicle","വാഹനം"),"text",x.vh,'maxlength="40"')+field("tfPax",B("People","ആളുകൾ"),"number",x.pax,'min="0"')+'</div>'+
+  '<div style="display:flex;gap:8px">'+field("tfAmt",B("Amount (Rs)","തുക (രൂ)"),"number",x.amt,'min="0"')+(k==="b"?field("tfAdv",B("Advance (Rs)","അഡ്വാൻസ് (രൂ)"),"number",x.adv,'min="0"'):"")+'</div>'+
+  (k==="b"?'<div style="display:flex;gap:8px">'+field("tfCol",B("Driver collects (Rs)","ഡ്രൈവർ വാങ്ങേണ്ടത് (രൂ)"),"number",x.col,'min="0"')+
+   (edit?'':'<label style="margin-bottom:8px">'+E(B("Driver","ഡ്രൈവർ"))+'<select id="tfDrv"><option value="">'+E(B("later","പിന്നീട്"))+'</option>'+drivers.map(function(p){ return '<option value="'+E(p.sid)+'">'+E(p.name)+'</option>'; }).join("")+'</select></label>')+'</div>'+
+   '<p class="muted" style="font-size:11.5px;margin:0 0 6px">'+E(B("The driver sees only 'Driver collects', never the amount or the advance.","ഡ്രൈവർ 'വാങ്ങേണ്ടത്' മാത്രമേ കാണൂ, തുകയോ അഡ്വാൻസോ കാണില്ല."))+'</p>':'')+
+  field("tfNt",B("Note (the team sees it)","കുറിപ്പ് (ടീം കാണും)"),"text",x.nt,'maxlength="200"')+
+  '<div class="actions"><button onclick="tcTeamBook(true)">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button><button class="primary" onclick="tcTeamONewGo(\''+k+'\''+(edit?',\''+E(edit.id)+'\'':'')+')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button></div>');
+};
+window.tcTeamONewGo=function(k,editId){
+ var x={cn:v("tfCn"),cm:v("tfCm").replace(/[^0-9+]/g,""),tm:v("tfTm"),fr:v("tfFr"),to:v("tfTo"),vh:v("tfVh"),pax:num(v("tfPax")),amt:num(v("tfAmt")),nt:v("tfNt")};
+ if(k==="b"){ x.adv=num(v("tfAdv")); x.col=num(v("tfCol")); if(!editId){ var dr=v("tfDrv"); if(dr) x.drv=dr; } }
+ Object.keys(x).forEach(function(key){ if(x[key]===""||x[key]==null) delete x[key]; });
+ if(!x.cn&&!x.cm){ say(B("Give the customer's name or number","കസ്റ്റമറുടെ പേരോ നമ്പറോ നൽകുക")); return; }
+ var d=v("tfD"); if(d&&!/^\d{4}-\d{2}-\d{2}$/.test(d)) d="";
+ otab=k;
+ if(editId){ x.d=d; oadd("u","",{ref:editId,f:x}); } else oadd(k,d,x);
+ say(B("Saved","സേവ് ചെയ്തു")); window.tcTeamBook(true);
+};
+window.tcTeamOEdit=function(id){ var r=ostate().list.filter(function(x){ return x.id===id; })[0]; if(r) window.tcTeamONew(r.k,r); };
+/* owner with a team: once after the app opens, a short note when the team entered something new */
+setTimeout(function(){
+ try{
+  if(!isVehOwner()||!people().length) return;
+  var before=(obook()||{}).seen||0;
+  oflush().then(opull).then(function(){
+   var b=obook(); if(!b) return;
+   var n=b.rows.filter(function(r){ return r.seq>before&&r.by!=="owner"; }).length;
+   if(n) say(B("Team: "+n+" new entr"+(n>1?"ies":"y")+" - Menu → Team → Team book","ടീം: "+n+" പുതിയ എൻട്രി - Menu → ടീം → ടീം ബുക്ക്"));
+  });
+ }catch(e){}
+},12000);
 
 /* =========================== STAFF SIDE =========================== */
 function T(){ try{ var t=JSON.parse(localStorage.getItem("tc_team")||"null"), u=user(); return t&&u&&String(t.me)===String(u.mobile)?t:null; }catch(e){ return null; } }
@@ -165,7 +313,10 @@ function showGone(err){
 }
 /* the records as they are now: changes (u) applied in order, cancels marked, entries of a trip grouped under it */
 function state(){
- var b=book(), rows=(b?b.rows:[]).concat(queue().filter(function(r){ var t=T(); return t&&r.owner===t.owner&&r.sid===t.sid; }));
+ var b=book(); return stateFrom((b?b.rows:[]).concat(queue().filter(function(r){ var t=T(); return t&&r.owner===t.owner&&r.sid===t.sid; })));
+}
+function stateFrom(rows){
+ rows=rows.slice();
  rows.sort(function(a,c){ return (a.seq||9e15)-(c.seq||9e15)||(a.at||0)-(c.at||0); });
  var by={}, kids={}, out=[];
  rows.forEach(function(r){
