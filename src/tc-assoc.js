@@ -13,16 +13,49 @@
  window.__tcAssoc=1;
  var $=function(id){ return document.getElementById(id); };
  var E=function(v){ return String(v==null?"":v).replace(/[&<>"']/g,function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); };
- var T=function(ml,en){ try{ return typeof tcBl==="function"?tcBl(en,ml):en; }catch(e){ return en; } };
+ var T=function(ml,en){ var w=classWords(); if(w){ ml=w(ml,0); en=w(en,1); } try{ return typeof tcBl==="function"?tcBl(en,ml):en; }catch(e){ return en; } };
  var say=function(m){ try{ toast(m); }catch(e){} };
  var TYPE="association";
+ /* 2026-12-03 CLASSES / TUITION / COACHING (owner: a karate master with classes in many schools and places - students, fees per
+    centre, bills to parents, rent / electricity / instructors' pay, vehicles, tours): the same book, its own business category
+    "classes" (so customers find "karate class" in the directory, apart from associations) and its own words - student, parent,
+    centre / batch, fee, teachers. */
+ var CTYPE="classes";
+ function isBook(b){ return b===TYPE||b===CTYPE; }
+ try{ if(typeof TC_BUSINESS_TYPES!=="undefined"&&!TC_BUSINESS_TYPES[CTYPE]) TC_BUSINESS_TYPES[CTYPE]="Classes / Tuition / Coaching (karate, dance, music)"; }catch(e){}
+ try{ if(typeof TC_BUSINESS_TYPES_ML!=="undefined"&&!TC_BUSINESS_TYPES_ML[CTYPE]) TC_BUSINESS_TYPES_ML[CTYPE]="ക്ലാസുകൾ / ട്യൂഷൻ / കോച്ചിംഗ് (കരാട്ടെ, ഡാൻസ്, മ്യൂസിക്)"; }catch(e){}
+ /* a class book shows its own words everywhere (all four tc-assoc files use this T) - the book's kind is read without creating a book */
+ var CW_ML=[["എന്റെ അംഗത്വം","എന്റെ കുട്ടിയുടെ ഫീസ്"],["മെമ്പർമാരെ","വിദ്യാർത്ഥികളെ"],["മെമ്പർമാരുണ്ട്","വിദ്യാർത്ഥികളുണ്ട്"],["മെമ്പർമാർ","വിദ്യാർത്ഥികൾ"],["മെമ്പറെ","വിദ്യാർത്ഥിയെ"],["മെമ്പറുടെ","വിദ്യാർത്ഥിയുടെ"],["മെമ്പർ","വിദ്യാർത്ഥി"],
+  ["കീഴ്കമ്മിറ്റികൾ","കീഴിലുള്ള സെന്ററുകൾ"],["കീഴ്കമ്മിറ്റി","കീഴിലുള്ള സെന്റർ"],["മേൽകമ്മിറ്റി","മുകളിലെ സെന്റർ"],["കമ്മിറ്റികൾ","സെന്ററുകൾ"],["കമ്മിറ്റിയിലേക്ക്","സെന്ററിലേക്ക്"],["കമ്മിറ്റിയിൽ","സെന്ററിൽ"],["കമ്മിറ്റിയുടെ","സെന്ററിന്റെ"],["കമ്മിറ്റി","സെന്റർ"],
+  ["ഭാരവാഹികൾക്ക്","സ്റ്റാഫിന്"],["ഭാരവാഹികളെ","സ്റ്റാഫിനെ"],["ഭാരവാഹികളും","സ്റ്റാഫും"],["ഭാരവാഹികൾ","അധ്യാപകർ / സ്റ്റാഫ്"],["ഭാരവാഹിക്ക്","സ്റ്റാഫിന്"],["ഭാരവാഹിയായി","സ്റ്റാഫായി"],["ഭാരവാഹിയുടെ","സ്റ്റാഫിന്റെ"],["ഭാരവാഹിയെ","സ്റ്റാഫിനെ"],["ഭാരവാഹി","അധ്യാപകൻ / സ്റ്റാഫ്"],
+  ["സംഘടനാ പുസ്തകം","ക്ലാസ് ബുക്ക്"],["സംഘടനാ","സ്ഥാപന"],["സംഘടനയുടെ","സ്ഥാപനത്തിന്റെ"],["സംഘടനയ്ക്ക്","സ്ഥാപനത്തിന്"],["സംഘടനകൾ","സ്ഥാപനങ്ങൾ"],["സംഘടന","സ്ഥാപനം"],["വരിസംഖ്യ","ഫീസ്"]];
+ /* Malayalam endings after the swap ("സെന്റർ"+"ക്ക്" -> "സെന്ററിന്" ...) */
+ var CW_FIX=[["സെന്റർക്കുള്ള","സെന്ററിനുള്ള"],["സെന്റർക്കും","സെന്ററിനും"],["സെന്റർക്ക്","സെന്ററിന്"],["സെന്റർയിലേക്ക്","സെന്ററിലേക്ക്"],["സെന്റർയിലെ","സെന്ററിലെ"],["സെന്റർയിൽ","സെന്ററിൽ"],["സെന്റർയില്ല","സെന്ററില്ല"],["സെന്റർയും","സെന്ററും"],["സെന്റർയുടെ","സെന്ററിന്റെ"],["സെന്റർയെ","സെന്ററിനെ"],
+  ["സെന്റർകളാക്കട്ടെ","സെന്ററുകളാക്കട്ടെ"],["സെന്റർകളുടെ","സെന്ററുകളുടെ"],["സെന്റർകളും","സെന്ററുകളും"],["സെന്റർകൾ","സെന്ററുകൾ"],
+  ["സ്ഥാപനംയ്ക്ക്","സ്ഥാപനത്തിന്"],["സ്ഥാപനംയുടെ","സ്ഥാപനത്തിന്റെ"],["സ്ഥാപനംയിൽ","സ്ഥാപനത്തിൽ"],["സ്ഥാപനംയെ","സ്ഥാപനത്തെ"],
+  ["സ്റ്റാഫ്ക്ക്","സ്റ്റാഫിന്"],["സ്റ്റാഫ്യെ","സ്റ്റാഫിനെ"],["സ്റ്റാഫ്യുടെ","സ്റ്റാഫിന്റെ"],["സ്റ്റാഫ്യായി","സ്റ്റാഫായി"],["സ്റ്റാഫ്കളെ","സ്റ്റാഫിനെ"],["സ്റ്റാഫ്കളും","സ്റ്റാഫും"],["സ്റ്റാഫ്കൾക്ക്","സ്റ്റാഫിന്"]];
+ var CW_EN=[[/\bMy membership\b/g,"My child's fees"],[/\bOffice bearers\b/g,"Teachers / staff"],[/\boffice bearers\b/g,"teachers / staff"],[/\bOffice bearer\b/g,"Teacher / staff"],[/\boffice bearer\b/g,"teacher / staff"],
+  [/\blower committees\b/g,"centres below"],[/\blower committee\b/g,"centre below"],[/\bupper committee\b/g,"centre above"],[/\bCommittees\b/g,"Centres"],[/\bcommittees\b/g,"centres"],[/\bCommittee\b/g,"Centre"],[/\bcommittee\b/g,"centre"],
+  [/\bAssociation book\b/g,"Class book"],[/\bassociation book\b/g,"class book"],[/\bOrganisations\b/g,"Institutions"],[/\borganisations\b/g,"institutions"],[/\bOrganisation\b/g,"Institution"],[/\borganisation\b/g,"institution"],
+  [/\bMembers\b/g,"Students"],[/\bmembers\b/g,"students"],[/\bMember\b/g,"Student"],[/\bmember\b/g,"student"],[/\bSubscription\b/g,"Fee"],[/\bsubscription\b/g,"fee"],
+  [/\bstudent \/ student\b/g,"student"],[/\ban (teacher|student|centre)/g,"a $1"],[/\bAn (teacher|student|centre)/g,"A $1"]];
+ function classWords(){
+  try{
+   var d=(typeof db!=="undefined")?db:null, k=PIDO||String((d&&d.settings&&d.settings.myPartnerId)||"x"), a=d&&d.assoc&&d.assoc[k], ty=a&&a.cfg&&a.cfg.type;
+   var cls=ty==="class"||(!ty&&window.__tcBizOnScreen&&window.__tcBizOnScreen()===CTYPE);
+   if(!cls) return null;
+   return function(t,en){ t=String(t==null?"":t); if(en){ CW_EN.forEach(function(x){ t=t.replace(x[0],x[1]); }); } else { CW_ML.forEach(function(x){ t=t.split(x[0]).join(x[1]); }); CW_FIX.forEach(function(x){ t=t.split(x[0]).join(x[1]); }); } return t; };
+  }catch(e){ return null; }
+ }
  try{ if(typeof TC_BUSINESS_TYPES!=="undefined"&&!TC_BUSINESS_TYPES[TYPE]) TC_BUSINESS_TYPES[TYPE]="Association / Union / Kudumbashree / Club"; }catch(e){}
  try{ if(typeof TC_BUSINESS_TYPES_ML!=="undefined"&&!TC_BUSINESS_TYPES_ML[TYPE]) TC_BUSINESS_TYPES_ML[TYPE]="സംഘടന / യൂണിയൻ / കുടുംബശ്രീ / ക്ലബ്"; }catch(e){}
  /* the login / registration form may already be on the page before this file loads: add the kind to every business-type list there (owner 2026-11-21) */
  function addTypeOpt(){ try{ [].forEach.call(document.querySelectorAll("select"),function(sel){
-   if(!sel.querySelector('option[value="taxi_travel"]')||sel.querySelector('option[value="'+TYPE+'"]')) return;
-   var o=document.createElement("option"); o.value=TYPE; o.textContent=(typeof TC_BUSINESS_TYPES!=="undefined"&&TC_BUSINESS_TYPES[TYPE])||"Association / Union / Kudumbashree / Club";
-   var oth=sel.querySelector('option[value="other"]'); sel.insertBefore(o,oth||null); }); }catch(e){} }
+   if(!sel.querySelector('option[value="taxi_travel"]')) return;
+   [[TYPE,"Association / Union / Kudumbashree / Club"],[CTYPE,"Classes / Tuition / Coaching (karate, dance, music)"]].forEach(function(t){
+    if(sel.querySelector('option[value="'+t[0]+'"]')) return;
+    var o=document.createElement("option"); o.value=t[0]; o.textContent=(typeof TC_BUSINESS_TYPES!=="undefined"&&TC_BUSINESS_TYPES[t[0]])||t[1];
+    var oth=sel.querySelector('option[value="other"]'); sel.insertBefore(o,oth||null); }); }); }catch(e){} }
  addTypeOpt(); [500,2000,5000].forEach(function(t){ setTimeout(addTypeOpt,t); });
  try{ document.addEventListener("click",function(){ setTimeout(addTypeOpt,60); },true); }catch(e){}
 
@@ -35,7 +68,7 @@
   var d=DB(); if(!d) return null;
   if(!d.assoc||typeof d.assoc!=="object") d.assoc={};
   var k=pid(), a=d.assoc[k];
-  if(!a) a=d.assoc[k]={cfg:{amt:0,per:"m",start:"",areas:[],prefix:"R",nextNo:1,nextRc:1,openCash:0,openBank:0,org:""},members:[],pays:[],led:[],mins:[],acts:[]};
+  if(!a) a=d.assoc[k]={cfg:{amt:0,per:"m",start:"",areas:[],prefix:"R",nextNo:1,nextRc:1,openCash:0,openBank:0,org:"",type:biz()===CTYPE?"class":""},members:[],pays:[],led:[],mins:[],acts:[]};
   ["members","pays","led","mins","acts","coms"].forEach(function(x){ if(!Array.isArray(a[x])) a[x]=[]; });
   return a;
  }
@@ -60,10 +93,11 @@
   shg:{ml:"കുടുംബശ്രീ / അയൽക്കൂട്ടം / സ്വയംസഹായ സംഘം",en:"Kudumbashree / neighbourhood / self-help group",area:["യൂണിറ്റ് / വാർഡ്","Unit / ward"],sub:["നിക്ഷേപം","Thrift"],pers:["w","m"],save:1},
   club:{ml:"ക്ലബ്",en:"Club",area:["ഏരിയ","Area"],sub:["അംഗത്വ ഫീസ്","Membership fee"],pers:["y","m"],mtype:1},
   res:{ml:"റെസിഡന്റ്സ് അസോസിയേഷൻ",en:"Residents' association",area:["റോഡ് / ലെയ്ൻ","Road / lane"],sub:["മെയിന്റനൻസ് ഫീസ്","Maintenance fee"],pers:["m","y"],house:1},
-  other:{ml:"മറ്റ് സംഘടന",en:"Other organisation",area:["ഏരിയ / യൂണിറ്റ്","Area / unit"],sub:["വരിസംഖ്യ","Subscription"],pers:["m","y"]}
+  other:{ml:"മറ്റ് സംഘടന",en:"Other organisation",area:["ഏരിയ / യൂണിറ്റ്","Area / unit"],sub:["വരിസംഖ്യ","Subscription"],pers:["m","y"]},
+  "class":{ml:"ക്ലാസ് / ട്യൂഷൻ / കോച്ചിംഗ് (കരാട്ടെ, ഡാൻസ്, മ്യൂസിക്)",en:"Class / tuition / coaching (karate, dance, music)",area:["സെന്റർ / ബാച്ച്","Centre / batch"],sub:["ഫീസ്","Fee"],pers:["m","y","w"],cls:1}
  };
  function TYc(c){ return TYPES[(c||{}).type]||TYPES.other; }
- function TY(){ return TYc(A().cfg); }
+ function TY(){ var c=A().cfg; if(!c.type&&biz()===CTYPE) return TYPES["class"]; return TYc(c); }
  function subName(){ var t=TY(); return T(t.sub[0],t.sub[1]); }
  function areaName(){ var t=TY(); return T(t.area[0],t.area[1]); }
  function perWord(per){ return per==="y"?T("വർഷം","year"):(per==="w"?T("ആഴ്ച","week"):T("മാസം","month")); }
@@ -74,6 +108,8 @@
   if(t.mtype&&(m.mtype==="life"||m.mtype==="hon")) return 0;
   if(+m.amt>0) return +m.amt;
   var a=+c.amt||0;
+  /* classes: a centre / batch can have its own fee (the nearest one above the student counts) - only for the book open on this phone */
+  if(t.cls&&m.com){ try{ var ab=A(); if(ab&&c===ab.cfg){ var cm=comMap(), x=m.com, n=0; while(x&&cm[x]&&n<30){ if(+cm[x].fee>0){ a=+cm[x].fee; break; } x=cm[x].parent||""; n++; } } }catch(e){} }
   if(t.veh){ var n=vehs(m).length, inc=Math.max(0,parseInt(c.inclVeh,10)||0); if(+c.extraVeh>0&&inc>0&&n>inc) a+=(n-inc)*(+c.extraVeh); }
   return a;
  }
@@ -233,9 +269,11 @@
   var h='<div class="asC">'+
    (t.house?'<label>'+E(T("വീട്ടുനമ്പർ / വീട്ടുപേര് *","House no. / name *"))+'</label><input id="tcAsFh" value="'+E(n.hno||"")+'">':'')+
    '<label>'+E(t.house?T("കുടുംബനാഥന്റെ / ഉടമയുടെ പേര് *","Head of family / owner *"):T("പേര് *","Name *"))+'</label><input id="tcAsFn" value="'+E(n.name||"")+'">'+
-   '<div style="display:flex;gap:8px"><div style="flex:1"><label>'+E(T("ഫോൺ","Phone"))+'</label><input id="tcAsFp" type="tel" value="'+E(n.ph||"")+'"></div><div style="width:34%"><label>'+E(T("മെമ്പർ നമ്പർ","Member no."))+'</label><input id="tcAsFno" value="'+E(n.no||"")+'"></div></div>'+
+   (t.cls?'<label>'+E(T("രക്ഷിതാവിന്റെ പേര്","Parent's name"))+'</label><input id="tcAsFpar" value="'+E(n.par||"")+'">':'')+
+   '<div style="display:flex;gap:8px"><div style="flex:1"><label>'+E(t.cls?T("രക്ഷിതാവിന്റെ ഫോൺ (രസീത് ഇതിലേക്ക്)","Parent's phone (receipts go here)"):T("ഫോൺ","Phone"))+'</label><input id="tcAsFp" type="tel" value="'+E(n.ph||"")+'"></div><div style="width:34%"><label>'+E(T("മെമ്പർ നമ്പർ","Member no."))+'</label><input id="tcAsFno" value="'+E(n.no||"")+'"></div></div>'+
    (coms().length?'<label>'+E(T("കമ്മിറ്റി / യൂണിറ്റ്","Committee / unit"))+'</label>'+comSelect("tcAsFc",m?(comOf(m)||"_"):(mFilter.com||myRoot()||"_"))+'<label>'+E(T("ചേർന്ന തീയതി","Joined on"))+'</label><input id="tcAsFj" type="date" value="'+E(n.joined||"")+'">':
    '<div style="display:flex;gap:8px"><div style="flex:1"><label>'+E(areaName())+'</label><input id="tcAsFa" list="tcAsAreas" value="'+E(n.area||"")+'"><datalist id="tcAsAreas">'+areas+'</datalist></div><div style="flex:1"><label>'+E(T("ചേർന്ന തീയതി","Joined on"))+'</label><input id="tcAsFj" type="date" value="'+E(n.joined||"")+'"></div></div>')+
+   (t.cls?'<label>'+E(T("ക്ലാസ് / ബെൽറ്റ് / ലെവൽ","Class / belt / level"))+'</label><input id="tcAsFlv" value="'+E(n.lvl||"")+'" placeholder="'+E(T("ഉദാ. യെല്ലോ ബെൽറ്റ്, 7-ാം ക്ലാസ്","e.g. Yellow belt, Class 7"))+'">':'')+
    (t.veh?'<label>'+E(T("വണ്ടി നമ്പറുകൾ (കോമ ഇട്ട്)","Vehicle numbers (comma separated)"))+'</label><input id="tcAsFv" value="'+E(vehs(n).join(", "))+'" placeholder="KL 18 A 1234, KL 18 B 5678">':'')+
    (t.mtype?'<label>'+E(T("മെമ്പർ തരം","Member type"))+'</label><div>'+chips("mty",[["o",T("സാധാരണം","Ordinary")],["life",T("ആജീവനാന്തം","Life")],["hon",T("ഓണററി","Honorary")]],n.mtype||"o")+'</div>':'')+
    '<details'+(m&&(+m.amt>0||m.note||m.status!=="a")?' open':'')+'><summary class="asM" style="margin-top:8px;cursor:pointer">'+E(T("കൂടുതൽ (ഇളവ് തുക, കുറിപ്പ്, നില)","More (special rate, note, status)"))+'</summary>'+
@@ -259,6 +297,7 @@
   m.joined=v("tcAsFj")||today(); m.note=v("tcAsFnt").slice(0,200); m.status=chipVal("mst")||m.status||"a";
   if(t.veh){ m.vehs=v("tcAsFv").split(",").map(function(x){ return x.trim().toUpperCase().slice(0,16); }).filter(Boolean).slice(0,50); delete m.veh; }
   if(t.house) m.hno=v("tcAsFh").slice(0,40);
+  if(t.cls){ m.par=v("tcAsFpar").slice(0,80); m.lvl=v("tcAsFlv").slice(0,40); }
   if(t.mtype) m.mtype=chipVal("mty")||"o";
   var sa=+v("tcAsFam"); if(sa>0) m.amt=Math.round(sa*100)/100; else delete m.amt;
   if(!coms().length&&m.area&&(a.cfg.areas||[]).indexOf(m.area)<0){ a.cfg.areas=(a.cfg.areas||[]).concat([m.area]); }
@@ -279,11 +318,19 @@
    '<span class="asBtn l" data-w="1" onclick="tcAsGo(\'aform\',\''+id+'\')">'+E(T("നടപടി ചേർക്കുക","Add action"))+'</span></div>';
   h+='<div class="asC"><div style="font-weight:700;margin-bottom:4px">'+E(T("അടവുകൾ","Payments"))+'</div>'+(pays.length?pays.map(function(p){
    return '<div class="asR" onclick="tcAsGo(\'receipt\',\''+p.id+'\')"><div style="flex:1"><div>'+E((p.periods||[]).map(perLabel).join(", "))+'</div><div class="asM">'+E(dmy(p.date)+" · "+(p.rc||"")+" · "+modeTxt(p.mode))+'</div></div><b>'+money(p.amt)+'</b></div>'; }).join(""):'<div class="asM">'+E(T("ഇല്ല","None"))+'</div>')+'</div>';
+  /* classes: one-time fees of this student (admission, grading / exam, uniform, tour) - ledger lines that name him; receipt on WhatsApp */
+  var oth=live(A().led).filter(function(l){ return l.mid===id&&l.t==="in"; }).sort(function(a,b){ return a.date<b.date?1:-1; });
+  if(TY().cls||oth.length) h+='<div class="asC"><div style="font-weight:700;margin-bottom:4px">'+E(T("മറ്റ് ഫീസുകൾ (അഡ്മിഷൻ, ഗ്രേഡിംഗ്, യൂണിഫോം, ടൂർ)","Other fees (admission, grading, uniform, tour)"))+'</div>'+
+   oth.map(function(l){ var nm=window.__tcAsBook&&window.__tcAsBook.catName?window.__tcAsBook.catName("in",l.cat):l.cat;
+    return '<div class="asR"><div style="flex:1;min-width:0" onclick="tcAsGo(\'lform\',\'e:'+l.id+'\')"><div>'+E(nm+(l.ev?" · "+l.ev:""))+'</div><div class="asM">'+E(dmy(l.date)+" · "+modeTxt(l.mode==="b"?"b":"c")+(l.note?" · "+l.note:""))+'</div></div><b>'+money(l.amt)+'</b>'+
+     (m.ph?'<a class="asBtn l" style="margin:0 0 0 6px;padding:6px 9px" target="_blank" rel="noopener" href="'+E(wa(m.ph,otherReceipt(m,l,nm)))+'">WhatsApp</a>':'')+'</div>'; }).join("")+
+   '<span class="asBtn g" data-w="1" onclick="tcAsGo(\'lform\',\'m:'+id+'\')">+ '+E(T("മറ്റ് ഫീസ് വാങ്ങുക","Collect another fee"))+'</span></div>';
   if(acts.length) h+='<div class="asC"><div style="font-weight:700;margin-bottom:4px">'+E(T("നടപടികൾ","Actions"))+'</div>'+acts.map(function(x){ return '<div class="asR"><div style="flex:1"><div>'+E(actTxt(x.type)+(x.amt>0?" · "+money(x.amt):""))+'</div><div class="asM">'+E(dmy(x.date)+(x.note?" · "+x.note:""))+'</div></div></div>'; }).join("")+'</div>';
   return {title:m.name,html:h};
  };
  function saved(mid){ return live(A().pays).filter(function(p){ return p.mid===mid; }).reduce(function(t,p){ return t+(+p.amt||0); },0); }
  function extraLine(m){ var t=TY(), out=[];
+  if(t.cls){ if(m.lvl) out.push(m.lvl); if(m.par) out.push(T("രക്ഷിതാവ്: ","Parent: ")+m.par); }
   if(t.veh){ var n=vehs(m).length; if(n) out.push(n+" "+T("വണ്ടി","vehicle"+(n>1?"s":""))); }
   if(t.mtype&&m.mtype==="life") out.push(T("ആജീവനാന്ത മെമ്പർ","Life member")); if(t.mtype&&m.mtype==="hon") out.push(T("ഓണററി","Honorary"));
   if(t.save) out.push(T("നിക്ഷേപം","Saved")+" "+money(saved(m.id)));
@@ -291,7 +338,10 @@
   return out.join(" · "); }
  function modeTxt(md){ return md==="b"?T("ബാങ്ക്","Bank"):(md==="u"?"UPI":T("കാഷ്","Cash")); }
  function actTxt(t){ return {warn:T("താക്കീത്","Warning"),fine:T("പിഴ","Fine"),susp:T("സസ്പെൻഷൻ","Suspension")}[t]||T("മറ്റുള്ളവ","Other"); }
- function remindText(m,d){ var t=TY(), amt=memAmt(m); return T("നമസ്കാരം "+m.name+", "+orgName()+" "+t.sub[0]+" ബാക്കി: "+d.map(perLabel).join(", ")+" - ആകെ "+money(d.length*amt)+". ദയവായി അടയ്ക്കുക. നന്ദി.",
+ function remindText(m,d){ var t=TY(), amt=memAmt(m);
+  if(t.cls&&m.par) return T("നമസ്കാരം "+m.par+", "+m.name+" - "+orgName()+" ഫീസ് ബാക്കി: "+d.map(perLabel).join(", ")+" - ആകെ "+money(d.length*amt)+". ദയവായി അടയ്ക്കുക. നന്ദി.",
+   "Hello "+m.par+", "+m.name+"'s fee at "+orgName()+" is due: "+d.map(perLabel).join(", ")+" - total "+money(d.length*amt)+". Please pay. Thank you.");
+  return T("നമസ്കാരം "+m.name+", "+orgName()+" "+t.sub[0]+" ബാക്കി: "+d.map(perLabel).join(", ")+" - ആകെ "+money(d.length*amt)+". ദയവായി അടയ്ക്കുക. നന്ദി.",
   "Hello "+m.name+", "+orgName()+" "+t.sub[1].toLowerCase()+" due: "+d.map(perLabel).join(", ")+" - total "+money(d.length*amt)+". Please pay. Thank you."); }
 
  /* ---------- collect subscription ---------- */
@@ -369,13 +419,16 @@
   location.href="https://wa.me/?text="+encodeURIComponent(t);
  };
 
+ function otherReceipt(m,l,nm){
+  return orgName()+"\n"+T("രസീത്","Receipt")+" - "+dmy(l.date)+"\n"+T("പേര്","Name")+": "+m.name+(m.lvl?" ("+m.lvl+")":"")+"\n"+nm+(l.ev?" - "+l.ev:"")+": "+money(l.amt)+"\n"+(l.note?l.note+"\n":"")+T("നന്ദി","Thank you");
+ }
  /* ---------- the dashboard card ---------- */
  (function(){
   var tm=0;
   function place(){
    var u=null; try{ u=getCurrentUser(); }catch(e){}
    var c=$("tcAsCard"), pb=$("partnerBox"), msg=pb?pb.querySelector("#tcMsgCard"):null;
-   if(!(u&&u.role!=="customer"&&biz()===TYPE&&msg&&location.hash!=="#previewcustomer")){ if(c) c.remove(); return; }
+   if(!(u&&u.role!=="customer"&&isBook(biz())&&msg&&location.hash!=="#previewcustomer")){ if(c) c.remove(); return; }
    if(!c){ c=document.createElement("div"); c.id="tcAsCard"; c.setAttribute("onclick","tcAssocOpen()");
     c.innerHTML='<div style="width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0">&#128101;</div>'+
      '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:17px">'+E(T("സംഘടനാ പുസ്തകം","Association book"))+'</div><div style="font-size:12.5px;opacity:.95;line-height:1.35">'+E(T("മെമ്പർമാർ, വരിസംഖ്യ, രസീത്, വരവ്-ചെലവ്, മിനിറ്റ്സ്","Members, subscription, receipts, ledger, minutes"))+'</div></div><div style="font-size:22px">&#8250;</div>'; }
@@ -389,5 +442,5 @@
  /* for part 2 (tc-assoc2.js) and the tests */
  window.__tcAs={TYPES:TYPES,TY:TY,TYc:TYc,subName:subName,areaName:areaName,perWord:perWord,vehs:vehs,memAmt:memAmt,memAmtC:memAmtC,duesC:duesC,startPer:startPer,saved:saved,extraLine:extraLine,isoWeek:isoWeek,A:A,sv:sv,uid:uid,today:today,dmy:dmy,money:money,perOf:perOf,curPer:curPer,perLabel:perLabel,perNext:perNext,perList:perList,live:live,members:members,memberById:memberById,
   paidSet:paidSet,dues:dues,orgName:orgName,coms:coms,comMap:comMap,comOf:comOf,kidsOf:kidsOf,subOf:subOf,myRoots:myRoots,myRoot:myRoot,scopeSet:scopeSet,comName:comName,comPath:comPath,comChoices:comChoices,comSelect:comSelect,comVal:comVal,areaOf:areaOf,areaPick:areaPick,mFilter:mFilter,setDArea:function(x){ dArea=x||""; },premOk:premOk,freeLimit:freeLimit,screen:function(n,f){ SC[n]=f; },go:go,back:back,render:render,close:close,v:v,chips:chips,chipVal:chipVal,
-  tile:tile,E:E,T:T,say:say,op:op,canWrite:canWrite,setPid:function(p){ PIDO=p?String(p):""; },pid:pid,open:open,modeTxt:modeTxt,actTxt:actTxt,printHtml:printHtml,wa:wa,biz:biz,TYPE:TYPE,planLvl:planLvl,planLimit:planLimit,isOpen:function(){ return S.open; }};
+  tile:tile,E:E,T:T,say:say,op:op,canWrite:canWrite,setPid:function(p){ PIDO=p?String(p):""; },pid:pid,open:open,modeTxt:modeTxt,actTxt:actTxt,printHtml:printHtml,wa:wa,biz:biz,TYPE:TYPE,CTYPE:CTYPE,isBook:isBook,planLvl:planLvl,planLimit:planLimit,isOpen:function(){ return S.open; }};
 })();
