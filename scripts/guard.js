@@ -1,3 +1,4 @@
+
 /* Travel Connect - GUARD CHECK
    Run from the repo root:  node scripts/guard.js
    1) Every server file (functions/**, worker.js) and every script that index.html loads
@@ -907,6 +908,9 @@ const MARKERS = [
   ["functions/api/assoc.js", "d.fee = fee", "Server: centre / batch fee kept"],
   ["functions/api/upgrade.js", "businessType === \"classes\"", "Classes: association book prices"],
   ["src/tc-regdocs.js", "/src/tc-assoc.js?v=20261203d", "tc-regdocs loads the classes-aware association book"],
+  ["functions/api/partner_plan.js", "\"platinum\", \"owner_free\"", "Admin Partner Plans: Platinum can be set (premium + platinum=1)"],
+  ["functions/api/partner_plan.js", "business_type, business_subtype", "Admin Partner Plans: each business shows its real category"],
+  ["src/directory.js", "<option value=\"platinum\"", "Admin Partner Plans list: Platinum choice"],
 ];
 
 /* ---------- helpers ---------- */
