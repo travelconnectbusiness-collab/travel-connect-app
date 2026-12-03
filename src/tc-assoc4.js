@@ -20,7 +20,8 @@
   res:[["ബ്ലോക്ക്","Block"],["റോഡ് / ലെയ്ൻ","Road / lane"]],
   any:[["ദേശീയം","National"],["സംസ്ഥാനം","State"],["ജില്ല","District"],["താലൂക്ക്","Taluk"],["ഏരിയ / സോൺ","Area / zone"],["പഞ്ചായത്ത്","Panchayat"],["യൂണിറ്റ്","Unit"]]
  };
- function levels(){ var t=X.A().cfg.type; return (LV[t]||LV.any).map(function(x){ return T(x[0],x[1]); }); }
+ LV["class"]=[["സെന്റർ","Centre"],["ബാച്ച്","Batch"]];   /* classes / tuition / coaching (2026-12-03): a place, and batches in it */
+ function levels(){ var t=X.TY().cls?"class":X.A().cfg.type; return (LV[t]||LV.any).map(function(x){ return T(x[0],x[1]); }); }
  function isAdmin(){ var a=X.A(); return !a.cloud||a.acc==="admin"; }
  function key(id){ return id==="_"||!id?"":id; }
 
@@ -88,6 +89,7 @@
    '<label>'+E(T("തട്ട്","Level"))+'</label><div>'+chips("clv",L.map(function(x){ return [x,x]; }),lv)+'</div><input id="tcAsCl" style="margin-top:6px" value="'+E(L.indexOf(lv)<0?lv:"")+'" placeholder="'+E(T("മറ്റൊരു പേര് (ഉണ്ടെങ്കിൽ)","Another name (if any)"))+'">'+
    '<label>'+E(T("മേൽകമ്മിറ്റി","Upper committee"))+'</label><select id="tcAsCp">'+opts.map(function(o){ return '<option value="'+E(o[0])+'"'+(o[0]===parent?' selected':'')+'>'+E(o[1])+'</option>'; }).join("")+'</select>'+
    '<label>'+E(T("വരവിന്റെ എത്ര % മേൽകമ്മിറ്റിക്ക് (വിഹിതം; ഇല്ലെങ്കിൽ 0)","Share of the income to the upper committee % (0 if none)"))+'</label><input id="tcAsCs" type="number" inputmode="decimal" value="'+E(ed&&+ed.share>0?ed.share:"")+'" placeholder="0">'+
+   (X.TY().cls?'<label>'+E(T("ഈ സെന്ററിന്റെ / ബാച്ചിന്റെ ഫീസ് ₹ (ഓരോ "+X.perWord(X.A().cfg.per)+"; ഒഴിച്ചിട്ടാൽ മുകളിലേത് / ബുക്കിലേത്)","Fee of this centre / batch ₹ per "+X.perWord(X.A().cfg.per)+" (empty = the one above / the book's)"))+'</label><input id="tcAsCf" type="number" inputmode="decimal" value="'+E(ed&&+ed.fee>0?ed.fee:"")+'">':'')+
    '<details><summary class="asM" style="margin-top:8px;cursor:pointer">'+E(T("കൂടുതൽ (തുടക്കത്തിലെ ബാക്കി)","More (opening balance)"))+'</summary><div style="display:flex;gap:8px"><div style="flex:1"><label>'+E(T("കയ്യിൽ ₹","Cash ₹"))+'</label><input id="tcAsCc" type="number" value="'+E(ed&&ed.openCash||"")+'"></div><div style="flex:1"><label>'+E(T("ബാങ്കിൽ ₹","Bank ₹"))+'</label><input id="tcAsCb" type="number" value="'+E(ed&&ed.openBank||"")+'"></div></div></details>'+
    '<span class="asBtn g" onclick="tcAsSaveCom(\''+(ed?ed.id:"")+'\')">'+E(T("സേവ് ചെയ്യുക","Save"))+'</span>'+(ed?'<span class="asBtn r" onclick="tcAsDelCom(\''+ed.id+'\')">'+E(T("ഒഴിവാക്കുക","Remove"))+'</span>':'')+'</div>';
   return {title:ed?T("കമ്മിറ്റി മാറ്റുക","Edit committee"):T("പുതിയ കമ്മിറ്റി","New committee"),html:h,after:function(){ window.tcAsChip_clv=function(){ var e=$("tcAsCl"); if(e) e.value=""; }; }};
@@ -99,6 +101,7 @@
   if(X.coms().some(function(c){ return c.id!==id&&(c.parent||"")===parent&&String(c.name).toLowerCase()===name.toLowerCase(); })){ X.say(T("ഈ പേരിൽ ഒരു കമ്മിറ്റി ഇവിടെ ഉണ്ട്","A committee with this name is already here")); return; }
   var c=id?X.comMap()[id]:null; if(!c){ c={id:X.uid()}; a.coms.push(c); }
   c.name=name; c.lvl=(v("tcAsCl")||chipVal("clv")||"").slice(0,30); c.parent=parent; c.share=share; c.openCash=+v("tcAsCc")||0; c.openBank=+v("tcAsCb")||0;
+  if($("tcAsCf")){ var fe=+v("tcAsCf"); if(fe>0) c.fee=Math.round(fe*100)/100; else delete c.fee; }
   delete c._by; delete c._at;
   X.members().forEach(function(m){ if(m.com===c.id&&m.area!==c.name){ m.area=c.name; } });   /* the name shown on old screens follows */
   X.op("com",c); X.sv(); X.say(T("സേവ് ചെയ്തു","Saved")); X.back();
