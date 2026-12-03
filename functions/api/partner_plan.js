@@ -8,6 +8,7 @@ async function ensureColumn(env) {
   } catch (e) {
     /* column already exists */
   }
+  try { await env.DB.prepare("ALTER TABLE travel_partners ADD COLUMN platinum INTEGER DEFAULT 0").run(); } catch (e) { /* already there */ }
   ready = true;
 }
 
@@ -28,7 +29,7 @@ export async function onRequestGet({ request, env }) {
     return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
   const { results } = await env.DB
-    .prepare("SELECT id, business_name, owner_name, mobile1, location, verified, plan, plan_expires_at FROM travel_partners ORDER BY business_name")
+    .prepare("SELECT id, business_name, owner_name, mobile1, location, verified, plan, plan_expires_at, platinum, business_type, business_subtype FROM travel_partners ORDER BY business_name")
     .all();
   return Response.json({ ok: true, partners: results });
 }
@@ -47,7 +48,11 @@ export async function onRequestGet({ request, env }) {
    first time) the new period starts fresh from right now.
 
    For 'free'/'owner_free'/'owner_plus', any expiry is cleared - those plans don't
-   expire by definition. */
+   expire by definition.
+
+   2026-12-03 (owner: 'this list has no Platinum'): 'platinum' is accepted too - stored the same way as everywhere else
+   (plan 'premium' + platinum=1, months like Premium); every other choice (except Owner Platinum) sets platinum=0, so moving a Platinum business
+   down to Premium / Plus really takes Platinum away. 'owner_free' (Owner Platinum) is always the top level by itself. */
 export async function onRequestPost({ request, env }) {
   await ensureColumn(env);
   let body;
@@ -55,12 +60,14 @@ export async function onRequestPost({ request, env }) {
   if (!(await verifyAdminToken(env, body.token))) {
     return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
-  if (!body.partner_id || !["free", "paid", "premium", "owner_free", "owner_plus"].includes(body.plan)) {
+  if (!body.partner_id || !["free", "paid", "premium", "platinum", "owner_free", "owner_plus"].includes(body.plan)) {
     return Response.json({ ok: false, error: "invalid_input" }, { status: 400 });
   }
 
   let expiresAt = null;
-  if (body.plan === "paid" || body.plan === "premium") {
+  const plat = body.plan === "platinum" || body.plan === "owner_free" ? 1 : 0;   /* owner_free is the top level anyway; the flag kept for screens that read it */
+  const plan = body.plan === "platinum" ? "premium" : body.plan;
+  if (plan === "paid" || plan === "premium") {
     const months = Number(body.months);
     if (!months || months <= 0) {
       return Response.json({ ok: false, error: "missing_months" }, { status: 400 });
@@ -72,6 +79,6 @@ export async function onRequestPost({ request, env }) {
     expiresAt = new Date(base + months * 30 * 86400000).toISOString();
   }
 
-  await env.DB.prepare("UPDATE travel_partners SET plan=?, plan_expires_at=? WHERE id=?").bind(body.plan, expiresAt, body.partner_id).run();
+  await env.DB.prepare("UPDATE travel_partners SET plan=?, plan_expires_at=?, platinum=? WHERE id=?").bind(plan, expiresAt, plat, body.partner_id).run();
   return Response.json({ ok: true, plan_expires_at: expiresAt });
 } 
