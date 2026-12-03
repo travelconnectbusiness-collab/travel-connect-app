@@ -305,7 +305,7 @@ window.tcUpOpenUpgrade=function(){
  const payReady=d.upi&&d.upi.id&&d.prices.paid>0&&d.prices.premium>0;
  const vr=d.verify; const needDocs=!d.partner.verified&&!(vr&&vr.status==="pending");
  upPlan="paid";
- const isAs=d.partner.business_type==="association", asL=Object.assign({paid:100,premium:10000,platinum:100000},d.assoc_limits||{});   /* association book plans (owner 2026-11-20) */
+ const isAs=d.partner.business_type==="association"||d.partner.business_type==="classes", asL=Object.assign({paid:100,premium:10000,platinum:100000},d.assoc_limits||{});   /* association book plans (owner 2026-11-20) */
  const planCard=(key,title,price,points,perX)=>'<label id="tcUpPlan_'+key+'" style="display:block;border:2px solid #ccc;border-radius:10px;padding:8px 10px;margin:6px 0;cursor:pointer"><input type="radio" name="tcUpPlan" value="'+key+'" onchange="tcUpPickPlan(\''+key+'\')" style="width:auto;margin-right:6px"><b>'+title+'</b> - Rs '+price+' / '+(perX||per)+'<div class="muted" style="font-size:12px;margin-top:3px">'+points+'</div></label>';
  modal('<h2>&#11088; '+bl("Get Plus / Premium","Plus / Premium എടുക്കുക")+'</h2>'+
   '<p class="muted">'+(isAs?bl("Associations pay yearly. Free: up to "+(d.assoc_free!=null?d.assoc_free:25)+" members on one phone, without the cloud.","സംഘടനകൾക്ക് വർഷം തോറും. ഫ്രീ: "+(d.assoc_free!=null?d.assoc_free:25)+" മെമ്പർ വരെ, ഒരു ഫോണിൽ മാത്രം, ക്ലൗഡ് ഇല്ല."):d.period==="month"?bl("Vehicle businesses: monthly (Google Maps with Premium / Platinum; Plus uses the free map), or yearly without Google Maps.","വാഹന ബിസിനസുകൾക്ക്: മാസം തോറും (Premium / Platinum-ൽ Google Maps; Plus-ൽ സൗജന്യ മാപ്പ് മാത്രം), അല്ലെങ്കിൽ വർഷത്തേക്ക് Google Maps ഇല്ലാതെ."):bl("Shops, hotels and other businesses pay yearly.","കട, ഹോട്ടൽ തുടങ്ങിയ ബിസിനസുകൾക്ക് വർഷം തോറും."))+'</p>'+
@@ -517,7 +517,7 @@ window.tcAdLoadPriceBox=async function(){
     "Everything in Premium + AI insights · voice · bills under own name only · shops: up to 10 staff phones (sell only - no profit, cost or delete), up to 11 of the owner's phones, monthly CA Excel with GST + profit-loss + dues.",
     "Premium-ലെ എല്ലാം + AI ഇൻസൈറ്റ് · വോയിസ് · ബില്ലിൽ സ്വന്തം പേര് മാത്രം · കട: 10 സ്റ്റാഫ് ഫോൺ വരെ (വിൽപ്പന മാത്രം - ലാഭം, വാങ്ങൽ വില, ഡിലീറ്റ് ഇല്ല), ഉടമയുടെ 11 ഫോൺ വരെ, മാസം തോറും CA Excel (GST, ലാഭനഷ്ടം, കുടിശ്ശിക).")+
   '</div>'+
-  G("4. Associations, unions, Kudumbashree & groups (association book) - YEARLY","4. സംഘടനകൾ, യൂണിയനുകൾ, കുടുംബശ്രീ, കൂട്ടായ്മകൾ (അസോസിയേഷൻ ബുക്ക്) - വർഷ പ്ലാൻ",
+  G("4. Associations, unions, Kudumbashree, groups & classes / tuition / coaching (association book) - YEARLY","4. സംഘടനകൾ, യൂണിയനുകൾ, കുടുംബശ്രീ, കൂട്ടായ്മകൾ, ക്ലാസുകൾ / ട്യൂഷൻ / കോച്ചിംഗ് (അസോസിയേഷൻ ബുക്ക്) - വർഷ പ്ലാൻ",
     "Member register, subscription (varisankhya) & accounts ledger, minutes book, office-bearers who see the books while in office.",
     "അംഗ രജിസ്റ്റർ, വരിസംഖ്യയും കണക്കും, മിനിറ്റ്സ് ബുക്ക്, ഭാരവാഹികൾക്ക് സ്ഥാനത്തുള്ളപ്പോൾ ബുക്കുകൾ കാണാം.")+
   '<div class="grid">'+
