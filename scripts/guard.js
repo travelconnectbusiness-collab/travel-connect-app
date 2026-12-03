@@ -846,6 +846,7 @@ const MARKERS = [
   ["functions/api/deletion.js", "web_request", "Public deletion request without the app (Google Play)"],
   ["delete-account.html", "web_request", "Public account-deletion page"],
   ["src/tc-admindata.js", "tcAdmErase", "Deletion requests: Erase all data now button"],
+  ["src/tc-upgrade.js", "Under each price: what the business gets", "Admin Prices & UPI: grouped, features under every price (EN + ML)"],
   ["src/tc-admindata.js", "tcAdmRemain", "Deletion requests marked Done: check data still on the server, then Erase"],
   ["src/tc-admindata.js", "tcEraseIn", "Erase confirmation typed in an in-app box (not the browser prompt)"],
   ["functions/api/deletion.js", "action === \"remaining\"", "Server: count data still kept for a number"],
