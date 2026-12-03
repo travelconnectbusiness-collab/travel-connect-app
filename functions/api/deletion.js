@@ -114,6 +114,12 @@ export async function eraseMobile(env, m) {
   /* 3. shop book */
   for (const t of ["shop_records", "shop_lock", "shop_plan"]) await run(env, counts, t, `DELETE FROM ${t} WHERE owner=?`, m);
   await run(env, counts, "shop_staff", "DELETE FROM shop_staff WHERE owner=? OR smobile=?", m, m);
+  /* team book (team.js, 2026-12-03): the owner's book; as a staff member only the binding of his phone goes (entries he made in
+     someone else's book belong to that business and stay, with the name he had there) */
+  await run(env, counts, "team_records", "DELETE FROM team_records WHERE owner=?", m);
+  await run(env, counts, "team_assign", "DELETE FROM team_assign WHERE owner=?", m);
+  await run(env, counts, "team_limits", "DELETE FROM team_limits WHERE owner=?", m);
+  await run(env, counts, "team_staff", "DELETE FROM team_staff WHERE owner=? OR smobile=?", m, m);
   /* 4. account, phones, codes, logs, small stores */
   for (const t of ["user_devices", "push_subscriptions", "login_otps", "email_verify_otps", "login_allow", "login_hits", "security_log",
                    "authorized_users", "authorized_categories", "bill_reminders", "owner_digest", "pc_store", "pc_plans", "pc_requests", "roadkm_usage"]) {
@@ -236,6 +242,7 @@ export async function onRequestPost({ request, env }) {
     await cnt("trip requests", "SELECT COUNT(*) AS n FROM trip_alerts WHERE customer_mobile=?", m);
     await cnt("call log", "SELECT COUNT(*) AS n FROM call_logs WHERE caller_mobile=? OR callee_mobile=?", m, m);
     await cnt("shop book", "SELECT COUNT(*) AS n FROM shop_records WHERE owner=?", m);
+    await cnt("team book", "SELECT COUNT(*) AS n FROM team_records WHERE owner=?", m);
     await cnt("phones", "SELECT COUNT(*) AS n FROM user_devices WHERE mobile=?", m);
     await cnt("notifications", "SELECT COUNT(*) AS n FROM push_subscriptions WHERE mobile=?", m);
     try { if (env.FILES && (await env.FILES.head("backups/" + m + "/latest.json"))) counts["cloud backup"] = 1; } catch (e) { /* no bucket */ }
