@@ -1331,7 +1331,9 @@ async function tcSaveAdminEditPartner(id){
  }catch(e){ toast("Network error"); }
 }
 
-/* ---------- ADMIN: PARTNER PLANS (Free / Plus / Premium / Owner Plus / Owner Premium) ---------- */
+/* ---------- ADMIN: PARTNER PLANS (Free / Plus / Premium / Platinum / Owner Plus / Owner Platinum) ----------
+   2026-12-03: Platinum added (server keeps it as premium + platinum=1); 'owner_free' was always the top level, so it is
+   now named Owner Platinum; the list now also gets each business's real category (it showed Taxi / Travel Agency for all). */
 function tcOpenPartnerPlans(){
  requireAdmin(()=>{ tcOpenMenuPage("plans",tcRenderPartnerPlans); });
 }
@@ -1367,9 +1369,10 @@ async function tcLoadPartnerPlans(){
     <select id="plan_${p.id}" onchange="tcToggleMonthsField(${p.id})">
      <option value="free" ${(!p.plan||p.plan==="free")?"selected":""}>Free</option>
      <option value="paid" ${p.plan==="paid"?"selected":""}>Plus</option>
-     <option value="premium" ${p.plan==="premium"?"selected":""}>Premium</option>
+     <option value="premium" ${p.plan==="premium"&&!+p.platinum?"selected":""}>Premium</option>
+     <option value="platinum" ${p.plan==="premium"&&+p.platinum?"selected":""}>Platinum</option>
      <option value="owner_plus" ${p.plan==="owner_plus"?"selected":""}>Owner Plus (free, no expiry)</option>
-     <option value="owner_free" ${p.plan==="owner_free"?"selected":""}>Owner Premium (free, no expiry)</option>
+     <option value="owner_free" ${p.plan==="owner_free"?"selected":""}>Owner Platinum (free, no expiry)</option>
     </select>
     <input id="months_${p.id}" type="number" min="1" placeholder="Months paid" style="width:110px;display:${(p.plan==="paid"||p.plan==="premium")?"":"none"}">
     <button class="primary" onclick="tcSetPartnerPlan(${p.id})">Save</button>
@@ -1383,13 +1386,13 @@ async function tcLoadPartnerPlans(){
 function tcToggleMonthsField(id){
  const plan=document.querySelector("#plan_"+id).value;
  const monthsEl=document.querySelector("#months_"+id);
- if(monthsEl) monthsEl.style.display=(plan==="paid"||plan==="premium")?"":"none";
+ if(monthsEl) monthsEl.style.display=(plan==="paid"||plan==="premium"||plan==="platinum")?"":"none";
 }
 async function tcSetPartnerPlan(id){
  const plan=document.querySelector("#plan_"+id).value;
  const monthsEl=document.querySelector("#months_"+id);
  const months=monthsEl?+monthsEl.value||0:0;
- if((plan==="paid"||plan==="premium")&&months<=0){
+ if((plan==="paid"||plan==="premium"||plan==="platinum")&&months<=0){
   toast("Enter how many months they've paid for");
   return;
  }
