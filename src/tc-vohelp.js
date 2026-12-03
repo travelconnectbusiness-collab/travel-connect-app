@@ -16,7 +16,7 @@
  function biz(){ try{ return window.__tcBizOnScreen?String(window.__tcBizOnScreen()||""):""; }catch(e){ return ""; } }
  function shopOn(){   /* the shop book is open on screen (its layer stays in the page when closed, so ask the shop UI) */
   try{ var u=window.__tcShopUi; if(u&&typeof u.isOpen==="function"&&u.isOpen()) return true; }catch(e){}
-  var b=biz(); return !!b&&b!=="association"&&!/taxi|travel|auto|pickup|cab|vehicle/.test(b);   /* every non-vehicle business uses the shop book (an association has its own book) */
+  var b=biz(); return !!b&&b!=="association"&&b!=="classes"&&!/taxi|travel|auto|pickup|cab|vehicle/.test(b);   /* every non-vehicle business uses the shop book (an association has its own book) */
  }
  function travelOn(){ return /taxi|travel|auto|cab|tempo|bus|vehicle/.test(biz()); }
  function norm(t){ return " "+String(t||"").toLowerCase().replace(/[.,!?;:"'()\[\]]/g," ").replace(/\s+/g," ").trim()+" "; }
@@ -224,6 +224,9 @@
   {k:["മിനിറ്റ്സ്","minutes","യോഗം","meeting","നടപടി","താക്കീത്","സസ്പെൻ","action"],b:"assoc",
    ml:"മിനിറ്റ്സ്: \"സംഘടനാ പുസ്തകം\" › \"മിനിറ്റ്സ് / നടപടി\" › \"+ യോഗം / മിനിറ്റ്സ്\" (തീയതി, സ്ഥലം, പങ്കെടുത്തവർ, തീരുമാനങ്ങൾ - 25 പേജ് വരെ; പ്രിന്റ്). മെമ്പർക്കെതിരെ നടപടി: \"+ നടപടി\" (താക്കീത്, പിഴ, സസ്പെൻഷൻ) - മെമ്പറുടെ പേജിലും കാണും.",
    en:"Minutes: \"Association book\" › \"Minutes & actions\" › \"+ Meeting / minutes\" (date, place, present, decisions; print). Action on a member: \"+ Action\" (warning, fine, suspension) - also shown on the member's page.",go:function(){ return fn("tcAssocOpen")?function(){ window.tcAssocOpen("minutes"); }:null; }},
+  {k:["ക്ലാസ്","ട്യൂഷൻ","കോച്ചിംഗ്","കരാട്ടെ","വിദ്യാർത്ഥി","രക്ഷിതാവ്","സെന്റർ","ബാച്ച്","tuition","coaching","karate","student","parent","centre","batch","class"],b:"assoc",
+   ml:"ക്ലാസ് / ട്യൂഷൻ / കോച്ചിംഗ് (ബിസിനസ് തരം \"ക്ലാസുകൾ / ട്യൂഷൻ / കോച്ചിംഗ്\"): \"ക്ലാസ് ബുക്ക്\" › \"സെന്ററുകൾ\" - ഓരോ സ്ഥലവും ബാച്ചും, ഓരോന്നിനും വേറെ ഫീസ് വെക്കാം. വിദ്യാർത്ഥിയെ ചേർക്കുമ്പോൾ രക്ഷിതാവിന്റെ പേരും ഫോണും (രസീത് WhatsApp-ൽ രക്ഷിതാവിന്), ക്ലാസ് / ബെൽറ്റ്. മാസ ഫീസ്: \"വാങ്ങുക\". അഡ്മിഷൻ, ഗ്രേഡിംഗ്, യൂണിഫോം, ടൂർ പിരിവ്: വിദ്യാർത്ഥിയുടെ പേജിൽ \"മറ്റ് ഫീസ് വാങ്ങുക\". വാടക, കറന്റ് ബിൽ, അധ്യാപകർക്ക് ശമ്പളം, വാഹനം, ടൂർ ചെലവ്: \"വരവ്-ചെലവ്\" › \"- ചെലവ്\". ടൂറിന്റെ / പരിപാടിയുടെ പേര് എഴുതിയാൽ അതിന്റെ വരവ്-ചെലവ് റിപ്പോർട്ടിൽ വേറെ കാണാം.",
+   en:"Classes / tuition / coaching (business type \"Classes / Tuition / Coaching\"): \"Class book\" › \"Centres\" - each place and batch, each can have its own fee. When adding a student: parent's name and phone (the receipt goes to the parent on WhatsApp), class / belt. Monthly fee: \"Collect\". Admission, grading, uniform, tour collection: \"Collect another fee\" on the student's page. Rent, electricity bill, teachers' pay, vehicle, tour expenses: \"Ledger\" › \"- Expense\". Write the tour / event name and its income and expense show separately in Reports.",go:function(){ return fn("tcAssocOpen")?function(){ window.tcAssocOpen("coms"); }:null; }},
   {k:["റിപ്പോർട്ട്","report","statement","ഓഡിറ്റ്","audit","ജനറൽ ബോഡി","excel"],b:"assoc",
    ml:"റിപ്പോർട്ട്: \"സംഘടനാ പുസ്തകം\" › \"റിപ്പോർട്ട്\" › മാസം / വർഷം - തുടക്ക ബാക്കി, വരവ്, ചെലവ്, അവസാന ബാക്കി. \"Excel\" (മെമ്പർ ലിസ്റ്റ് + ബാക്കി സഹിതം), \"പ്രിന്റ് / PDF\".",
    en:"Reports: \"Association book\" › \"Reports\" › Month / Year - opening balance, income, expense, closing balance. \"Excel\" (with members and dues), \"Print / PDF\".",go:function(){ return fn("tcAssocOpen")?function(){ window.tcAssocOpen("reports"); }:null; }},
@@ -413,8 +416,8 @@
   if(tp.b==="all") return 2;
   if(tp.b==="shop") return shop?3:0;
   if(tp.b==="travel") return trv?3:0;
-  if(tp.b==="docs") return (shop||!trv)&&biz()!=="association"?3:0;
-  if(tp.b==="assoc") return biz()==="association"?4:0;
+  if(tp.b==="docs") return (shop||!trv)&&biz()!=="association"&&biz()!=="classes"?3:0;
+  if(tp.b==="assoc") return biz()==="association"||biz()==="classes"?4:0;
   return 0;
  }
  function examples(shop,trv){
