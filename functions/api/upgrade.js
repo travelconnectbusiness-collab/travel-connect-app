@@ -110,9 +110,10 @@ function priceFor(settings, businessType, plan, per) {
     const k = plan === "paid" ? "price_plus_year_vehicle" : plan === "premium" ? "price_premium_year_vehicle" : plan === "platinum" ? "price_platinum_year_vehicle" : "";
     if (k) return parseInt(settings[k], 10) || 0;
   }
-  if (businessType === "association" && plan === "paid") return parseInt(settings.price_assoc_plus_year, 10) || 0;
-  if (businessType === "association" && plan === "premium") return parseInt(settings.price_assoc_premium_year, 10) || 0;
-  if (businessType === "association" && plan === "platinum") return parseInt(settings.price_assoc_platinum_year, 10) || 0;
+  const isBook = businessType === "association" || businessType === "classes";   /* classes / tuition / coaching (2026-12-03) keep the same book, same prices */
+  if (isBook && plan === "paid") return parseInt(settings.price_assoc_plus_year, 10) || 0;
+  if (isBook && plan === "premium") return parseInt(settings.price_assoc_premium_year, 10) || 0;
+  if (isBook && plan === "platinum") return parseInt(settings.price_assoc_platinum_year, 10) || 0;
   if (plan === "platinum") return parseInt(VEHICLE_TYPES.includes(businessType || "taxi_travel") ? settings.price_platinum_month : settings.price_platinum_year, 10) || 0;
   const period = periodFor(businessType);
   const key = "price_" + (plan === "premium" ? "premium" : "plus") + "_" + period;
