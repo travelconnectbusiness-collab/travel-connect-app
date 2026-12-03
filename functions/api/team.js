@@ -73,17 +73,17 @@ function newSid() { const a = new Uint8Array(5); crypto.getRandomValues(a); retu
 
 /* how big a team this owner may have: the vehicle business with the highest running plan; a hand-set limit (admin) wins */
 async function limitsOf(env, owner) {
-  let lvl = 0, isVeh = false;
+  let lvl = 0, isVeh = false, bname = "";
   try {
     const mine = ((await env.DB.prepare("SELECT * FROM travel_partners WHERE mobile1=? OR mobile2=?").bind(owner, owner).all()).results) || [];
-    mine.forEach((p) => { if (VEH_TYPES.has(String(p.business_type || ""))) { isVeh = true; lvl = Math.max(lvl, planLevel(p)); } });
+    mine.forEach((p) => { if (VEH_TYPES.has(String(p.business_type || ""))) { isVeh = true; lvl = Math.max(lvl, planLevel(p)); if (!bname) bname = String(p.business_name || "").slice(0, 60); } });
   } catch (e) { /* no table yet */ }
   const s = Object.assign({}, DEF);
   try {
     const { results } = await env.DB.prepare("SELECT key, value FROM upgrade_settings WHERE key LIKE 'team_%'").all();
     (results || []).forEach((r) => { if (r.key in s && /^\d{1,5}$/.test(String(r.value))) s[r.key] = parseInt(r.value, 10); });
   } catch (e) { /* defaults */ }
-  let lim = { office: 0, driver: 0, level: lvl, vehicle: isVeh, hand: false };
+  let lim = { office: 0, driver: 0, level: lvl, vehicle: isVeh, hand: false, bname };
   if (isVeh && lvl >= 3) lim = Object.assign(lim, { office: s.team_staff_platinum, driver: s.team_drivers_platinum });
   else if (isVeh && lvl >= 2) lim = Object.assign(lim, { office: s.team_staff_premium, driver: s.team_drivers_premium });
   try {
@@ -182,7 +182,7 @@ export async function onRequestPost({ request, env }) {
     if (!lim[st.role]) return j({ ok: false, error: "plan_ended" }, 403);
     await env.DB.prepare("UPDATE team_staff SET device=NULL, smobile=NULL WHERE owner=? AND device=?").bind(own, c.device).run();   /* one phone = one staff member */
     await env.DB.prepare("UPDATE team_staff SET device=?, smobile=?, code_hash=NULL, code_exp=NULL WHERE owner=? AND sid=?").bind(c.device, c.mobile, own, st.sid).run();
-    return j({ ok: true, owner: own, sid: st.sid, name: st.name, role: st.role });
+    return j({ ok: true, owner: own, owner_name: lim.bname || "", sid: st.sid, name: st.name, role: st.role });
   }
 
   const w = await whoIs(env, c, request);
@@ -193,7 +193,7 @@ export async function onRequestPost({ request, env }) {
   const lim = await limitsOf(env, owner);
   if (isStaff && !lim[w.srole]) return j({ ok: false, error: "plan_ended" }, 403);   /* the book stays; the team works again after renewal */
 
-  if (action === "me") return j({ ok: true, role: isStaff ? w.srole : "owner", sid: w.sid, name: w.name, owner, limits: isStaff ? undefined : lim });
+  if (action === "me") return j({ ok: true, role: isStaff ? w.srole : "owner", sid: w.sid, name: w.name, owner, owner_name: lim.bname || "", limits: isStaff ? undefined : lim });
 
   if (action === "staff_list") {
     const { results } = await env.DB.prepare("SELECT sid, name, role, active, code_hash, code_exp, device, created FROM team_staff WHERE owner=? ORDER BY created").bind(owner).all();
