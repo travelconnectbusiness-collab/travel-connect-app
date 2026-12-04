@@ -926,7 +926,9 @@ const MARKERS = [
   ["src/tc-shop.js", "LSK+\":st-\"+so.owner", "Removed shop staff: shop book copy wiped"],
   ["src/tc-regdocs.js", "/src/tc-bizrole.js?v=20261204a", "tc-regdocs loads tc-bizrole.js"],
   ["src/tc-searchbar.js", "b.id=\"tcSearchBar\"", "Search bar fixed under the header on every page (nearby vehicle / local directory / available now)"],
-  ["src/tc-regdocs.js", "/src/tc-searchbar.js?v=20261204a", "tc-regdocs loads tc-searchbar.js"],
+  ["src/tc-regdocs.js", "/src/tc-searchbar.js?v=20261204b", "tc-regdocs loads tc-searchbar.js"],
+  ["src/tc-searchbar.js", "tcSbOn", "Search bar marks the page that is open"],
+  ["src/tc-upgrade.js", "document.querySelector(\"#tcDirList\")||location.hash===\"#directory\"", "Owner's own cards not shown on the Local Directory page"],
 ];
 
 /* ---------- helpers ---------- */
@@ -1035,4 +1037,7 @@ try {
   const old = allFiles.filter((f) => /^src\/app-updates[^/]*\.js$/.test(f));
   console.log("OLD-STYLE FILES src/app-updates*.js: " + (old.length ? old.join(", ") : "none"));
   console.log("All files in repo (for the record): " + allFiles.length);
-} catch (e) { console.log("(clean-up report skipped: " + e.message + ")"); }
+} catch (e) {
+  console.log("(clean-up report skipped: " + e.message + ")");
+}
+// end of guard.js - a short last line on purpose: a paste cut here can not break the file (2026-12-04)
