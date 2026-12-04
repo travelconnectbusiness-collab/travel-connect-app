@@ -115,7 +115,7 @@ export async function onRequestGet({ request, env }) {
                 (CASE WHEN v.verified=1 AND p.verified=1 THEN 1 ELSE 0 END) AS verified,
                 p.email_verified AS email_verified
          FROM vehicles v JOIN travel_partners p ON v.partner_id = p.id
-         WHERE v.active=1 AND COALESCE(p.nomaps,0)=0`   /* yearly vehicle plans (no Google Maps) are in the local directory only, owner 2026-11-25 */
+         WHERE v.active=1 AND COALESCE(p.nomaps,0)=0 AND p.closed_at IS NULL`   /* yearly vehicle plans (no Google Maps) are in the local directory only, owner 2026-11-25; a business its owner closed (2026-12-04) is not shown */
       )
       .all()
       .catch(() => env.DB.prepare(`SELECT v.insurance_expiry, v.permit_expiry, v.rc_photo_key, v.insurance_photo_key, v.permit_photo_key, v.verified AS vverified, 3 AS tier,
