@@ -246,4 +246,4 @@
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start); else start();
  })();
  window.__tcAsMine=function(force){ loadMine(force); return mine; };
-})();
+})(); 
