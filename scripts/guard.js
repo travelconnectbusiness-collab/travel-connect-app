@@ -925,6 +925,8 @@ const MARKERS = [
   ["src/tc-team.js", "if(err===\"staff_unknown\"){ try{ localStorage.removeItem(BK)", "Removed team member: owner's book copy wiped"],
   ["src/tc-shop.js", "LSK+\":st-\"+so.owner", "Removed shop staff: shop book copy wiped"],
   ["src/tc-regdocs.js", "/src/tc-bizrole.js?v=20261204a", "tc-regdocs loads tc-bizrole.js"],
+  ["src/tc-searchbar.js", "b.id=\"tcSearchBar\"", "Search bar fixed under the header on every page (nearby vehicle / local directory / available now)"],
+  ["src/tc-regdocs.js", "/src/tc-searchbar.js?v=20261204a", "tc-regdocs loads tc-searchbar.js"],
 ];
 
 /* ---------- helpers ---------- */
@@ -1033,4 +1035,4 @@ try {
   const old = allFiles.filter((f) => /^src\/app-updates[^/]*\.js$/.test(f));
   console.log("OLD-STYLE FILES src/app-updates*.js: " + (old.length ? old.join(", ") : "none"));
   console.log("All files in repo (for the record): " + allFiles.length);
-} catch (e) { console.log("(clean-up report skipped: " + e.message + ")"); }
+} catch (e) { conso
