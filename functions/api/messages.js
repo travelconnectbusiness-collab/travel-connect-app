@@ -197,7 +197,7 @@ export async function onRequestPost({ request, env, ctx }) {
   if (devDeny) return devDeny;
 
   const partner = await env.DB
-    .prepare("SELECT id, business_name, mobile1, mobile2, verified FROM travel_partners WHERE id=?")
+    .prepare("SELECT * FROM travel_partners WHERE id=?")   /* * so closed_at is read only where the column exists (2026-12-04) */
     .bind(partnerId)
     .first();
   if (!partner) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
@@ -208,7 +208,7 @@ export async function onRequestPost({ request, env, ctx }) {
   if (fromCustomer) {
     if (senderMobile !== customerMobile) return Response.json({ ok: false, error: "unauthorized" }, { status: 403 });
     if (isPartnerNumber(partner, senderMobile)) return Response.json({ ok: false, error: "cannot_message_self" }, { status: 400 });
-    if (!partner.verified) return Response.json({ ok: false, error: "not_available" }, { status: 403 });
+    if (!partner.verified || partner.closed_at) return Response.json({ ok: false, error: "not_available" }, { status: 403 });   /* closed by its owner: no new customer messages */
     const recent = await env.DB
       .prepare("SELECT COUNT(*) AS c FROM messages WHERE from_customer=1 AND customer_mobile=? AND created_at>?")
       .bind(customerMobile, hourAgo)
