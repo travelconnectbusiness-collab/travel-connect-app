@@ -309,6 +309,9 @@ function pull(){
  });
 }
 function showGone(err){
+ /* 2026-12-04 (owner): a person taken out of the team must not keep the owner's book on his phone - the cached copy (customers, bookings)
+    and the team link are removed at once; entries he typed that never reached the server stay in the queue (sent if he is added again). */
+ if(err==="staff_unknown"){ try{ localStorage.removeItem(BK); localStorage.removeItem("tc_team"); }catch(e){} }
  modal('<h3 style="margin:0 0 6px">'+E(B("Team","ടീം"))+'</h3><p>'+E(err==="plan_ended"?B("The team is paused - the owner's plan has ended. Everything you entered is kept.","ടീം താൽക്കാലികമായി നിർത്തി - ഉടമയുടെ പ്ലാൻ കഴിഞ്ഞു. നിങ്ങൾ ചേർത്തതെല്ലാം സുരക്ഷിതമാണ്."):B("This phone is no longer in the team (the owner switched it off or made a new code).","ഈ ഫോൺ ഇപ്പോൾ ടീമിൽ ഇല്ല (ഉടമ ഓഫാക്കി, അല്ലെങ്കിൽ പുതിയ കോഡ് ഉണ്ടാക്കി)."))+'</p><div class="actions"><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>');
 }
 /* the records as they are now: changes (u) applied in order, cancels marked, entries of a trip grouped under it */
