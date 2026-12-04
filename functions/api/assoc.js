@@ -84,7 +84,7 @@ const inSub = (A, com) => !A.sub || A.sub.has(String(com || ""));
 
 /* who is this person for this organisation? */
 async function accessOf(env, pid, mobile) {
-  const p = await env.DB.prepare("SELECT id, business_name, business_type, plan, plan_expires_at, platinum, mobile1, mobile2 FROM travel_partners WHERE id=?").bind(pid).first();
+  const p = await env.DB.prepare("SELECT * FROM travel_partners WHERE id=?").bind(pid).first();   /* * : closed_at only where the column exists */
   if (!p || !BOOK_TYPES.includes(p.business_type)) return { acc: null };
   const lvl = planLevel(p), me = phone10(mobile);
   const roles = ((await env.DB.prepare("SELECT data, ph FROM assoc_rec WHERE pid=? AND kind='role' AND del=0").bind(pid).all()).results || [])
@@ -96,6 +96,7 @@ async function accessOf(env, pid, mobile) {
   part.forEach((r) => { if ((rank[r.access] || 0) > (rank[acc] || 0)) { acc = r.access; title = r.title || ""; com = r.com || ""; } });
   let scope = top.length || !mine.length ? null : mine.map((r) => String(r.com));
   const owner = me && (phone10(p.mobile1) === me || phone10(p.mobile2) === me);
+  if (p.closed_at && !owner) return { acc: null };   /* the owner closed this organisation / institution (2026-12-04): office bearers, staff and members stop; the owner keeps the book */
   if (owner) { acc = "admin"; title = (top.length && title) || "owner"; com = ""; scope = null; }
   let sub = null, par = null;
   if (scope) {
@@ -252,8 +253,9 @@ export async function onRequestPost({ request, env }) {
     for (const r of rr) {
       let d = {}; try { d = JSON.parse(r.data); } catch (e) {}
       if (!active(d) || seen[r.pid]) continue;
-      const p = await env.DB.prepare("SELECT business_name, mobile1, mobile2 FROM travel_partners WHERE id=? AND business_type IN ('association','classes')").bind(r.pid).first();
+      const p = await env.DB.prepare("SELECT * FROM travel_partners WHERE id=? AND business_type IN ('association','classes')").bind(r.pid).first();
       if (!p) continue;
+      if (p.closed_at && phone10(p.mobile1) !== me && phone10(p.mobile2) !== me) continue;   /* closed by its owner (2026-12-04) */
       let cn = "";
       if (d.com) { const c = await env.DB.prepare("SELECT data FROM assoc_rec WHERE pid=? AND kind='com' AND id=? AND del=0").bind(r.pid, String(d.com)).first(); try { cn = c ? JSON.parse(c.data).name || "" : ""; } catch (e) {} }
       seen[r.pid] = 1; orgs.push({ pid: r.pid, name: p.business_name, title: (d.title || "") + (cn ? " · " + cn : ""), access: d.access, own: phone10(p.mobile1) === me || phone10(p.mobile2) === me });
@@ -261,8 +263,8 @@ export async function onRequestPost({ request, env }) {
     const mem = [];
     const mm = (await env.DB.prepare("SELECT pid, id, data FROM assoc_rec WHERE kind='member' AND del=0 AND ph=? LIMIT 20").bind(me || "-").all()).results || [];
     for (const m of mm) {
-      const p = await env.DB.prepare("SELECT business_name, plan, plan_expires_at, platinum, business_type FROM travel_partners WHERE id=?").bind(m.pid).first();
-      if (!p || !BOOK_TYPES.includes(p.business_type) || planLevel(p) < 3) continue;
+      const p = await env.DB.prepare("SELECT * FROM travel_partners WHERE id=?").bind(m.pid).first();
+      if (!p || p.closed_at || !BOOK_TYPES.includes(p.business_type) || planLevel(p) < 3) continue;
       const o = await env.DB.prepare("SELECT cfg FROM assoc_org WHERE pid=?").bind(m.pid).first();
       const pays = ((await env.DB.prepare("SELECT data FROM assoc_rec WHERE pid=? AND kind='pay' AND del=0 AND json_extract(data,'$.mid')=? ORDER BY rev DESC LIMIT 60").bind(m.pid, m.id).all()).results || []).map((x) => JSON.parse(x.data));
       let cfg = {}; try { cfg = JSON.parse((o && o.cfg) || "{}"); } catch (e) {}
