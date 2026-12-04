@@ -438,9 +438,9 @@ export async function onRequestPost({ request, env }) {
     if (existing) {
       await env.DB
         .prepare(
-          "UPDATE app_users SET name=?, last_login_at=?, login_count=login_count+1, device_token=?, email=CASE WHEN COALESCE(email_verified,0)=1 THEN email ELSE COALESCE(NULLIF(?,''),email) END, location=COALESCE(NULLIF(?,''),location), pincode=COALESCE(NULLIF(?,''),pincode), lat=COALESCE(?,lat), lon=COALESCE(?,lon) WHERE mobile=?"
+          "UPDATE app_users SET name=?, last_login_at=?, login_count=login_count+1, device_token=?, email=CASE WHEN COALESCE(email_verified,0)=1 THEN email ELSE COALESCE(NULLIF(?,''),email) END, location=COALESCE(NULLIF(?,''),location), pincode=COALESCE(NULLIF(?,''),pincode), lat=COALESCE(?,lat), lon=COALESCE(?,lon), role=? WHERE mobile=?"
         )
-        .bind(name, now, deviceToken || existing.device_token || null, email, location, pincode, lat, lon, mobile)
+        .bind(name, now, deviceToken || existing.device_token || null, email, location, pincode, lat, lon, role, mobile)   /* 2026-12-04: the role chosen at login is the account's role now (it was kept from the first login for ever) */
         .run();
     } else {
       await env.DB
@@ -474,6 +474,29 @@ export async function onRequestPost({ request, env }) {
     }
 
     return Response.json({ ok: true, name, mobile, isOwner, new_account: !existing });
+  }
+
+  /* 2026-12-04 (owner): a customer starts a business, or a business owner closes his business and goes on as a customer - same account,
+     same number, nothing deleted. Only the logged-in phone itself (X-TC headers) can change its own account; becoming an owner follows the
+     same allowlist rule as logging in as one. */
+  if (action === "set_role") {
+    const c = await callerOf(env, request);
+    if (!c.valid) return Response.json({ ok: false, error: "device_unverified", why: c.why }, { status: 403 });
+    const to = body.to === "customer" ? "customer" : body.to === "owner" ? "owner" : "";
+    if (!to) return Response.json({ ok: false, error: "bad_role" }, { status: 400 });
+    const row = await env.DB.prepare("SELECT role, blocked FROM app_users WHERE mobile=?").bind(c.mobile).first();
+    if (!row) return Response.json({ ok: false, error: "no_account" }, { status: 404 });
+    if (row.blocked) return Response.json({ ok: false, error: "blocked" }, { status: 403 });
+    if (to === "owner") {
+      const ownerRow = await env.DB.prepare("SELECT mobile FROM app_owner WHERE id=1").first();
+      const isAppOwner = !!(ownerRow && ownerRow.mobile === c.mobile);
+      if (!isAppOwner && (await getFlag(env, "require_allowlist", REQUIRE_ALLOWLIST))) {
+        const ok = await env.DB.prepare("SELECT 1 FROM authorized_users WHERE mobile=?").bind(c.mobile).first();
+        if (!ok) return Response.json({ ok: false, error: "not_authorized" }, { status: 403 });
+      }
+    }
+    await env.DB.prepare("UPDATE app_users SET role=? WHERE mobile=?").bind(to, c.mobile).run();
+    return Response.json({ ok: true, role: to });
   }
 
   if (action === "block" || action === "unblock") {
