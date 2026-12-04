@@ -136,6 +136,9 @@ function injectOwnerCard(){
  if(document.querySelector("#tcUpCard")) return;
  const c=ownerCreds(); if(!c||c.role==="customer") return;
  if(upFail[c.partner_id]&&Date.now()-upFail[c.partner_id]<10*60*1000) return;
+ /* 2026-12-04 (owner): the Local Directory page also has the Blood Donors card - the owner's own cards (this one, and the Shop window and
+    Test Notification cards that follow it) belong on his dashboard only, not before the directory list */
+ if(document.querySelector("#tcDirList")||location.hash==="#directory") return;
  const anchor=document.querySelector("#tcBloodCard")||document.querySelector("#tcMsgCard");
  if(!anchor) return;
  anchor.insertAdjacentHTML("afterend",'<div class="card" id="tcUpCard"><h3>&#9989; '+bl("Verification & Plan","വെരിഫിക്കേഷനും പ്ലാനും")+'</h3><p class="muted">'+bl("Loading...","ലോഡ് ചെയ്യുന്നു...")+'</p></div>');
