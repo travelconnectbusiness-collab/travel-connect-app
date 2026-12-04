@@ -1,4 +1,3 @@
-
 /* Travel Connect - GUARD CHECK
    Run from the repo root:  node scripts/guard.js
    1) Every server file (functions/**, worker.js) and every script that index.html loads
@@ -911,6 +910,21 @@ const MARKERS = [
   ["functions/api/partner_plan.js", "\"platinum\", \"owner_free\"", "Admin Partner Plans: Platinum can be set (premium + platinum=1)"],
   ["functions/api/partner_plan.js", "business_type, business_subtype", "Admin Partner Plans: each business shows its real category"],
   ["src/directory.js", "<option value=\"platinum\"", "Admin Partner Plans list: Platinum choice"],
+  ["functions/api/auth.js", "action === \"set_role\"", "Customer <-> business owner on the same account (set_role)"],
+  ["functions/api/auth.js", "role=? WHERE mobile=?", "Login keeps the role chosen at login"],
+  ["functions/api/partners.js", "close_mine", "Owner closes / reopens his business (nothing deleted)"],
+  ["functions/api/partners.js", "WHERE closed_at IS NULL", "Directory hides closed businesses"],
+  ["functions/api/vehicles.js", "p.closed_at IS NULL", "Active board hides closed businesses"],
+  ["functions/api/messages.js", "partner.closed_at", "No new customer messages to a closed business"],
+  ["functions/api/team.js", "if (p.closed_at) return;", "Team paused when the business is closed"],
+  ["functions/api/shop.js", "async function shopClosed", "Shop staff paused when the shop is closed"],
+  ["functions/api/assoc.js", "p.closed_at && !owner", "Office bearers / teachers stop when the organisation is closed"],
+  ["src/tc-bizrole.js", "tcBizStartAsk", "Customer home: Start my own business"],
+  ["src/tc-bizrole.js", "tcBizCloseAsk", "Close this business / go on as a customer"],
+  ["src/tc-bizrole.js", "tcBizReopen", "Reopen a closed business"],
+  ["src/tc-team.js", "if(err===\"staff_unknown\"){ try{ localStorage.removeItem(BK)", "Removed team member: owner's book copy wiped"],
+  ["src/tc-shop.js", "LSK+\":st-\"+so.owner", "Removed shop staff: shop book copy wiped"],
+  ["src/tc-regdocs.js", "/src/tc-bizrole.js?v=20261204a", "tc-regdocs loads tc-bizrole.js"],
 ];
 
 /* ---------- helpers ---------- */
