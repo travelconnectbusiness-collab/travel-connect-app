@@ -76,7 +76,7 @@ async function limitsOf(env, owner) {
   let lvl = 0, isVeh = false, bname = "";
   try {
     const mine = ((await env.DB.prepare("SELECT * FROM travel_partners WHERE mobile1=? OR mobile2=?").bind(owner, owner).all()).results) || [];
-    mine.forEach((p) => { if (VEH_TYPES.has(String(p.business_type || ""))) { isVeh = true; lvl = Math.max(lvl, planLevel(p)); if (!bname) bname = String(p.business_name || "").slice(0, 60); } });
+    mine.forEach((p) => { if (p.closed_at) return; /* a business its owner closed (2026-12-04): its team is paused, like an ended plan */ if (VEH_TYPES.has(String(p.business_type || ""))) { isVeh = true; lvl = Math.max(lvl, planLevel(p)); if (!bname) bname = String(p.business_name || "").slice(0, 60); } });
   } catch (e) { /* no table yet */ }
   const s = Object.assign({}, DEF);
   try {
