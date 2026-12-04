@@ -75,6 +75,7 @@ async function ensureNewColumns(env) {
     "ALTER TABLE travel_partners ADD COLUMN email_verified INTEGER DEFAULT 0",
     "ALTER TABLE travel_partners ADD COLUMN public_phone TEXT",
     "ALTER TABLE travel_partners ADD COLUMN platinum INTEGER DEFAULT 0",
+    "ALTER TABLE travel_partners ADD COLUMN closed_at TEXT",   /* 2026-12-04: the owner closed this business himself (hidden, nothing deleted; he can reopen) */
   ]) {
     try { await env.DB.prepare(stmt).run(); } catch (e) { /* column already exists */ }
   }
@@ -151,6 +152,7 @@ export async function onRequestGet({ request, env }) {
       .prepare(
         `SELECT id, business_name, business_type, business_subtype, owner_name, mobile1, mobile2, location, pincode, lat, lon, available, description, business_hours, plan, plan_expires_at, brand_color, brand_font_family, logo_key, tagline, verified, email_verified, public_phone
          FROM travel_partners
+         WHERE closed_at IS NULL
          ORDER BY CASE
            WHEN plan='owner_free' THEN 1
            WHEN plan='premium' AND (plan_expires_at IS NULL OR julianday(plan_expires_at)>=julianday('now')) THEN 1
@@ -417,19 +419,40 @@ export async function onRequestPost({ request, env }) {
     return Response.json({ ok: true });
   }
 
+  /* 2026-12-04 (owner): CLOSE / REOPEN MY BUSINESS - only from the logged-in phone of the business's own number (X-TC headers, always checked).
+     Closing hides it from the directory, Active board, trip requests and new customer messages, switches it and its vehicles off, and
+     pauses its team / shop staff / office bearers (team.js, shop.js, assoc.js read closed_at). NOTHING is deleted - bills, accounts, books,
+     plan and history stay, and Reopen brings the business back as it was (vehicles are switched on again by the owner). */
+  if (action === "close_mine" || action === "reopen_mine") {
+    const pid = parseInt(body.partner_id, 10) || 0;
+    const row = pid ? await env.DB.prepare("SELECT id, mobile1, mobile2, closed_at FROM travel_partners WHERE id=?").bind(pid).first() : null;
+    if (!row) return Response.json({ ok: false, error: "not_found" }, { status: 404 });
+    { const deny = await deviceMust(env, request, [row.mobile1, row.mobile2]); if (deny) return deny; }
+    if (action === "close_mine") {
+      if (!row.closed_at) {
+        await env.DB.prepare("UPDATE travel_partners SET closed_at=?, available=0 WHERE id=?").bind(new Date().toISOString(), pid).run();
+        try { await env.DB.prepare("UPDATE vehicles SET active=0, temp_location=NULL WHERE partner_id=?").bind(pid).run(); } catch (e) { /* no vehicles table */ }
+      }
+      return Response.json({ ok: true, closed: true });
+    }
+    await env.DB.prepare("UPDATE travel_partners SET closed_at=NULL WHERE id=?").bind(pid).run();
+    return Response.json({ ok: true, closed: false });
+  }
+
   if (action === "set_available") {
     const mobile = (body.mobile || "").trim();
     if (!mobile || !body.partner_id) {
       return Response.json({ ok: false, error: "missing_fields" }, { status: 400 });
     }
     const row = await env.DB
-      .prepare("SELECT mobile1, mobile2 FROM travel_partners WHERE id=?")
+      .prepare("SELECT mobile1, mobile2, closed_at FROM travel_partners WHERE id=?")
       .bind(body.partner_id)
       .first();
     if (!row || (row.mobile1 !== mobile && row.mobile2 !== mobile)) {
       return Response.json({ ok: false, error: "unauthorized" }, { status: 403 });
     }
     { const deny = await deviceCheck(env, request, "partners.set_available", [mobile]); if (deny) return deny; }
+    if (row.closed_at && body.available) return Response.json({ ok: false, error: "closed" }, { status: 409 });   /* reopen the business first */
     /* Turning Active ON is also the moment most likely to mean "I am
        wherever I actually am right now, not necessarily my registered
        home/office/stand" - a lat/lon sent along with it (best-effort from
