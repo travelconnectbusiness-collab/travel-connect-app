@@ -138,12 +138,21 @@ async function staffLimit(env, owner) {
     return mine.some((p) => planLevel(p) >= 3) ? 10 : 2;
   } catch (e) { return 2; }
 }
+/* every shop-type business of this number closed by its owner (partners.js close_mine) - no shop business at all counts as open */
+async function shopClosed(env, owner) {
+  try {
+    const mine = ((await env.DB.prepare("SELECT * FROM travel_partners WHERE mobile1=? OR mobile2=?").bind(owner, owner).all()).results) || [];
+    const shops = mine.filter((p) => !TAXI_TYPES.has(String(p.business_type || "")));
+    return shops.length > 0 && shops.every((p) => !!p.closed_at);
+  } catch (e) { return false; }
+}
 /* who is calling: the owner of the book (logged in with its mobile) or a bound staff phone (header X-TC-Shop) */
 async function whoIs(env, c, request) {
   const shopHdr = String(request.headers.get("X-TC-Shop") || "").trim().slice(0, 20);
   if (!shopHdr || shopHdr === c.mobile) return { role: "owner", owner: c.mobile };
   const st = await env.DB.prepare("SELECT sid, name, role FROM shop_staff WHERE owner=? AND device=? AND smobile=? AND active=1").bind(shopHdr, c.device, c.mobile).first();
   if (!st || !STAFF_KINDS[st.role]) return null;
+  if (await shopClosed(env, shopHdr)) return { closed: true };   /* the owner closed his shop (2026-12-04): staff phones are paused at once (not unbound - Reopen brings them back); the owner keeps everything */
   return { role: "staff", owner: shopHdr, sid: st.sid, name: st.name, srole: st.role };
 }
 /* one pulled row as a staff phone may see it (null = not at all) */
@@ -201,6 +210,7 @@ export async function onRequestPost({ request, env }) {
     const hash = await sha256Hex(own + ":" + code);
     const st = await env.DB.prepare("SELECT sid, name, role FROM shop_staff WHERE owner=? AND code_hash=? AND code_exp>? AND active=1").bind(own, hash, Date.now()).first();
     if (!st) return Response.json({ ok: false, error: "bad_code" }, { status: 400 });
+    if (await shopClosed(env, own)) return Response.json({ ok: false, error: "shop_closed" }, { status: 403 });
     await env.DB.prepare("UPDATE shop_staff SET device=NULL, smobile=NULL WHERE owner=? AND device=?").bind(own, c.device).run();   /* a phone is one staff member only */
     await env.DB.prepare("UPDATE shop_staff SET device=?, smobile=?, code_hash=NULL, code_exp=NULL WHERE owner=? AND sid=?").bind(c.device, c.mobile, own, st.sid).run();
     return Response.json({ ok: true, owner: own, sid: st.sid, name: st.name, role: st.role });
@@ -208,6 +218,7 @@ export async function onRequestPost({ request, env }) {
 
   const w = await whoIs(env, c, request);
   if (!w) return Response.json({ ok: false, error: "staff_unknown" }, { status: 403 });
+  if (w.closed) return Response.json({ ok: false, error: "shop_closed" }, { status: 403 });
   const owner = w.owner, isStaff = w.role === "staff";
   /* a book whose account has no verified e-mail works on ONE phone only; a second phone must verify the e-mail first (see _loginotp.js shopProtect) */
   { const sp = await shopProtect(env, c.mobile); if (!sp.ok && !isStaff) return Response.json({ ok: false, error: sp.error, why: "second_phone_no_email" }, { status: 403 }); }
