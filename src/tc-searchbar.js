@@ -22,6 +22,9 @@ css.textContent=
  "#tcSearchBar button{flex:1;min-width:0;margin:0;padding:6px 4px;min-height:42px;border-radius:12px;font-size:12.5px;font-weight:700;line-height:1.18;white-space:normal;overflow:hidden;border:1px solid #c9d6df;background:#fff;color:#0b4f5a}"+
  "#tcSearchBar button.tcSbGold{background:linear-gradient(135deg,#b8860b,#e0a526);color:#fff;border-color:#e0a526}"+
  "#tcSearchBar button.tcSbTeal{background:#0b4f5a;color:#fff;border-color:#0b4f5a}"+
+ "#tcSearchBar button.tcSbOn{box-shadow:0 0 0 2px #fff,0 0 0 4px #0b4f5a;position:relative}"+
+ "#tcSearchBar button[data-k=now].tcSbOn{background:#e3f4ea;border-color:#2e8b57;color:#1c6b2c;box-shadow:0 0 0 2px #fff,0 0 0 4px #2e8b57}"+
+ "#tcSearchBar button.tcSbOn::after{content:'';position:absolute;left:30%;right:30%;bottom:3px;height:3px;border-radius:2px;background:currentColor;opacity:.85}"+
  "body.tcSbOn #tcCH #tcTripReq,body.tcSbOn #tcCH #tcChRow{display:none!important}";
 document.head.appendChild(css);
 
@@ -57,6 +60,9 @@ function place(){
  if(!bar) bar=build();
  if(bar.previousElementSibling!==top) top.parentNode.insertBefore(bar,top.nextSibling);
  var h=top.offsetHeight||0; if(bar.style.top!==h+"px") bar.style.top=h+"px";
+ /* the page that is open is marked (owner 2026-12-04: 'you can not tell which one was tapped') */
+ var hs=location.hash, cur=(hs==="#directory"||$("tcDirList"))?"dir":(hs==="#activeboard"?"now":"");
+ Array.prototype.forEach.call(bar.querySelectorAll("button"),function(x){ var on=x.getAttribute("data-k")===cur; if(x.classList.contains("tcSbOn")!==on) x.classList.toggle("tcSbOn",on); });
  document.body.classList.add("tcSbOn");
 }
 function start(){
