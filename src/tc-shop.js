@@ -109,7 +109,11 @@
    setStatus("ok");
   }catch(e){
    var em=String(e&&e.message);
-   if(em.indexOf("staff_unknown")>=0&&stf()){ try{ localStorage.removeItem("tc_shop_staff"); }catch(x){} window.__tcStaffGone=1; setStatus("gone"); }   /* the owner removed this phone */
+   if(em.indexOf("staff_unknown")>=0&&stf()){
+    /* the owner removed this phone (or closed the shop): the shop's book copy goes from this phone at once (2026-12-04) -
+       only entries typed here that never reached the server are kept (sent if the phone is added again) */
+    var so=stf(); try{ clearTimeout(saveT); localStorage.setItem(LSK+":st-"+so.owner,JSON.stringify({recs:{},q:S.q||[],cur:0,cfg:{}})); S.recs={}; S.cur=0; memo=null; localStorage.removeItem("tc_shop_staff"); }catch(x){}
+    window.__tcStaffGone=1; setStatus("gone"); }
    else setStatus(em.indexOf("device_unverified")>=0?"auth":em.indexOf("email_required")>=0?"mail":"off");
   }finally{ busy=false; }
  }
