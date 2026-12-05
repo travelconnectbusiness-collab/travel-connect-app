@@ -102,7 +102,7 @@
   profit:["ലാഭ","profit"], sales:["വിൽപ്പന","വില്പന","വരുമാന","വരവ്","വരവു","കളക്ഷൻ","കലക്ഷൻ","ടേൺഓവർ","ഓട്ടം കിട്ടിയ","കിട്ടിയ","sales","income","revenue","earning","earned","turnover","ബില്ലിംഗ്","ബില്ല്","billing","collection"],
   sum:["മൊത്തം","ആകെ","ടോട്ടൽ","കണക്ക്","total","summary","overall","എങ്ങനെയുണ്ട്","how is","how are"],
   exp:["ചെലവ","ചിലവ","expense","spent","spending"], dues:["തരാനുണ്ട്","കിട്ടാനുണ്ട്","തരാനുള്ള","കിട്ടാനുള്ള","ബാക്കി തരാൻ","dues","owe","pending","outstanding","credit","കടം"], sup:["സപ്ലൈയർ","supplier","കൊടുക്കാനുണ്ട്","കൊടുക്കാനുള്ള"],
-  stock:["സ്റ്റോക്ക്","സ്റ്റോക്","stock","തീർന്ന","തീർന്നു","തീരാറായ","out of stock","running out"], trips:["ട്രിപ്പ്","trip","ഓട്ടം"], insight:["ഇൻസൈറ്റ്","insight","ശ്രദ്ധിക്കേണ്ട","attention"]
+  stock:["സ്റ്റോക്ക്","സ്റ്റോക്","stock","തീർന്ന","തീർന്നു","തീരാറായ","out of stock","running out"], trips:["ട്രിപ്പ്","trip","ഓട്ടം"], last:["അവസാന","ഒടുവിൽ","ഒടുവിലത്തെ","ലാസ്റ്റ്","എപ്പോഴ","എപ്പോൾ","എന്നാണ്","എന്നായിരുന്നു","last","latest","recent","when"], ran:["ഓടിയ","ഓടിച്ച","പോയ","ran","went","drove"], insight:["ഇൻസൈറ്റ്","insight","ശ്രദ്ധിക്കേണ്ട","attention"]
  };
  /* Malayalam typed in English letters (Manglish) */
  [["qWord",["ethra","etra","aaroke","arokke","enthanu","entha","undo"]],["profit",["labham","laabham","lābham"]],["sales",["vilpana","vilppana","varav","varavu","varumanam","collection"]],
@@ -223,10 +223,43 @@
   if(!v.name||!b.vn) return false;
   return skel(b.vn)===skel(v.name)||String(b.vn).toLowerCase().indexOf(String(v.name).toLowerCase())>=0;
  }
+ /* "when was the last trip (of Marazzo)?" - owner 2026-12-05: the answer used to be this month's money summary. All dates, not one period:
+    the last finished trip (bill) and the Live Trip Log (a trip still running is told too). */
+ function dmy(d){ d=String(d||""); return /^\d{4}-\d{2}-\d{2}/.test(d)?d.slice(8,10)+"-"+d.slice(5,7)+"-"+d.slice(0,4):d; }
+ function hm(d){ d=String(d||""); var m=d.match(/T(\d{2}):(\d{2})/); if(!m) return ""; var h=+m[1], ap=h>=12?"PM":"AM"; h=h%12||12; return " "+h+":"+m[2]+" "+ap; }
+ function lastTrip(s,B,V){
+  var lv=((DB()&&DB().liveTrips)||[]).filter(function(t){ return t&&t.startAt; }).map(function(t){
+   var end=null; (t.stops||[]).forEach(function(x){ if(x&&x.type==="end") end=x; });
+   var lastStop=(t.stops||[]).slice(-1)[0]||null, km=0;
+   if(end&&+end.km&&+t.startKm) km=Math.max(0,+end.km-(+t.startKm));
+   return {src:"live",at:String((end&&end.at)||(lastStop&&lastStop.at)||t.startAt),start:String(t.startAt),veh:String(t.vehicleNo||""),vn:String(t.vehicle||""),nm:String(t.customer||""),
+    from:String(t.startPlace||""),to:String((end&&end.place)||""),km:km,run:t.status==="active",stops:(t.stops||[]).length};
+  });
+  var bl=(B||[]).map(function(b){ return {src:"bill",at:b.d,veh:b.veh,vn:b.vn,nm:b.nm,from:b.from,to:b.to,fin:b.fin}; });
+  var all=lv.concat(bl).filter(function(x){ return !V||billOfVeh(x,V); });
+  var running=all.filter(function(x){ return x.run; }).sort(function(a,b){ return String(b.start).localeCompare(String(a.start)); })[0]||null;
+  var done=all.filter(function(x){ return !x.run; }).sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); })[0]||null;
+  var who=V?((V.name||V.no)+(V.name&&V.no?" ("+V.no+")":"")):"";
+  function vehTxt(x){ return V?"":((x.vn||x.veh)?" ("+[x.vn,x.veh].filter(Boolean).join(" ")+")":""); }
+  function line(x,ml){
+   var r=[], route=[x.from,x.to].filter(Boolean).join(ml?" → ":" -> ");
+   if(x.nm) r.push(x.nm); if(route) r.push(route); if(x.km) r.push(x.km+" km"); if(x.fin) r.push(money0(x.fin));
+   if(x.src==="live"&&!x.fin) r.push(ml?"ട്രിപ്പ് ലോഗ്":"trip log"); else if(x.src==="bill") r.push(ml?"ബില്ല്":"bill");
+   return dmy(x.at)+(x.src==="live"?hm(x.at):"")+vehTxt(x)+(r.length?" - "+r.join(", "):"");
+  }
+  if(!done&&!running) return A((who?who+": ":"")+"ട്രിപ്പ് ഒന്നും രേഖപ്പെടുത്തിയിട്ടില്ല (ബില്ലിലോ ലൈവ് ട്രിപ്പ് ലോഗിലോ ഇല്ല).",
+   (who?who+": ":"")+"no trip recorded yet (not in bills or the Live Trip Log).");
+  var ml=(who?who+" - ":"")+(done?"അവസാനം പൂർത്തിയായ ട്രിപ്പ്: "+line(done,1)+".":"പൂർത്തിയായ ട്രിപ്പ് ഇല്ല."),
+      en=(who?who+" - ":"")+(done?"last finished trip: "+line(done,0)+".":"no finished trip.");
+  if(running){ ml+=" ഇപ്പോൾ ഒരു ട്രിപ്പ് നടക്കുന്നു: തുടങ്ങിയത് "+dmy(running.start)+hm(running.start)+vehTxt(running)+(running.nm?", "+running.nm:"")+" ("+running.stops+" സ്റ്റോപ്പ്). അത് കഴിഞ്ഞെങ്കിൽ ലൈവ് ട്രിപ്പ് ലോഗിൽ \"End trip\" ചെയ്യുക.";
+   en+=" A trip is still running: started "+dmy(running.start)+hm(running.start)+vehTxt(running)+(running.nm?", "+running.nm:"")+" ("+running.stops+" stops). If it is over, end it in the Live Trip Log."; }
+  return A(ml,en);
+ }
  function travelQuestion(s){
   var P=period(s), B=typeof window.tcTrBills==="function"?window.tcTrBills():[], ex=(DB()&&DB().expenses)||[];
   function inP(d){ return d>=P.a&&d<=P.b; }
   var V=vehOf(s,B);
+  if(has(s,KW.last)&&(has(s,KW.trips)||has(s,KW.ran))&&!has(s,KW.dues)&&!has(s,KW.exp)) return lastTrip(s,B,V);
   /* the Trip & Accounts book = money really received / spent (same as the Day Book); bills = what was billed for trips */
   var BK=null; try{ BK=typeof window.tcTrBook==="function"?window.tcTrBook(P.a,P.b):null; }catch(e){ BK=null; }
   function pfMl(p){ return p>=0?"ലാഭം "+money0(p):"നഷ്ടം "+money0(-p)+" (ചെലവ് വരവിനെക്കാൾ കൂടുതൽ)"; }
