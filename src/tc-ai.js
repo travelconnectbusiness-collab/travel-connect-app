@@ -24,7 +24,10 @@
   return ml?m[0]:m[1];
  }
  window.tcAskAiWhy=why;
- window.tcAskAi=function(q,lang){
+ /* 2026-12-05: ctx = this phone's own figures (tc-voice.js tcVoCtx), sent ONLY when the person tapped "Ask AI" under an answer;
+    such a question is never remembered here, and the server neither caches it nor keeps the figures */
+ window.tcAskAi=function(q,lang,ctx){
+  ctx=String(ctx||"").slice(0,6000);
   q=String(q||"").replace(/\s+/g," ").trim().slice(0,500);
   var ml=lang!=="en";
   if(q.length<3) return Promise.reject({error:"too_short",msg:ml?"ചോദ്യം കുറച്ചുകൂടി വിശദമായി ചോദിക്കൂ.":"Please ask a little more."});
@@ -32,14 +35,14 @@
   if(stop) return Promise.reject({error:stop,msg:why(stop,ml)});
   var notes=[]; try{ notes=typeof window.tcVoHelpTop==="function"?window.tcVoHelpTop(q,4):[]; }catch(e){ notes=[]; }
   var biz=""; try{ biz=typeof window.tcVoHelpBiz==="function"?window.tcVoHelpBiz():""; }catch(e){ biz=""; }
-  var k=(ml?"ml|":"en|")+biz+"|"+q.toLowerCase(); if(memo[k]) return Promise.resolve(memo[k]);   /* the same question again in this session: no new call */
+  var k=(ml?"ml|":"en|")+biz+"|"+q.toLowerCase(); if(!ctx&&memo[k]) return Promise.resolve(memo[k]);   /* the same question again in this session: no new call */
   var ctl=(typeof AbortController==="function")?new AbortController():null, tm=ctl?setTimeout(function(){ try{ ctl.abort(); }catch(e){} },35000):0;
   return fetch("/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},signal:ctl?ctl.signal:undefined,
-    body:JSON.stringify({mobile:me(),device_token:dev(),q:q,lang:ml?"ml":"en",biz:biz,notes:notes,history:hist.slice(-2)})})
+    body:JSON.stringify({mobile:me(),device_token:dev(),q:q,lang:ml?"ml":"en",biz:biz,notes:notes,history:hist.slice(-2),ctx:ctx||undefined})})
    .then(function(r){ clearTimeout(tm); return r.json().catch(function(){ return {ok:false,error:"bad_answer"}; }); },function(){ clearTimeout(tm); return {ok:false,error:"offline"}; })
    .then(function(j){
     if(!j||!j.ok||!j.text){ var er=(j&&j.error)||"error"; if(er==="user_limit"||er==="day_limit"||er==="no_ai") stop=er; throw {error:er,msg:why(er,ml)}; }
-    var t=String(j.text).replace(/\*\*/g,"").trim(); memo[k]=t; hist.push({q:q,a:t}); hist=hist.slice(-2); return t;
+    var t=String(j.text).replace(/\*\*/g,"").trim(); if(!ctx) memo[k]=t; hist.push({q:q,a:t}); hist=hist.slice(-2); return t;
    });
  };
 })();
