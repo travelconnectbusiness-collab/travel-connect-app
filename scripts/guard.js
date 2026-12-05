@@ -935,6 +935,7 @@ const MARKERS = [
   ["src/tc-voice.js", "window.tcVoCtx=", "Ask AI under every answer, with this phone's own figures (no phone numbers)"],
   ["src/tc-ai.js", "window.tcAskAi=function(q,lang,ctx)", "tcAskAi sends the figures only when tapped"],
   ["privacy.html", "Ask AI", "Privacy: what Ask AI sends"],
+  ["functions/api/ai.js", "r.text = tidy(r.text, lang)", "AI answers: modern Malayalam chillu letters, dates DD-MM-YYYY"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
 ];
 
