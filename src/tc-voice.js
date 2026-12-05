@@ -223,6 +223,48 @@
   if(!v.name||!b.vn) return false;
   return skel(b.vn)===skel(v.name)||String(b.vn).toLowerCase().indexOf(String(v.name).toLowerCase())>=0;
  }
+ /* ---------- "Ask AI" WITH THIS PHONE'S FIGURES (owner 2026-12-05) ----------
+    Only when the person taps "Ask AI" under an answer (each tap = his consent for that one question): a short plain-text summary of this
+    phone's own book goes with the question - NO phone numbers, no addresses, no IDs. The server does not keep it or the answer
+    (functions/api/ai.js: no cache for such questions); Cloudflare Workers AI does not train on it or keep it. At most ~6,000 letters. */
+ function ctxShop(){
+  var SH=window.__tcShop; if(!SH||!SH.products) return "";
+  var t=today(), mon=t.slice(0,7), y0=+mon.slice(0,4), m0=+mon.slice(5,7)-1; if(m0<1){ m0=12; y0--; }
+  var pm=y0+"-"+p2(m0), pmEnd=pm+"-"+p2(new Date(y0,m0,0).getDate()), hide=LSg("tc_shop_simple")==="1", L=[];
+  function rp(a,b,nm){ try{ var R=SH.report(a,b); L.push(nm+": sales "+Math.round(R.sales)+(hide?"":", profit "+Math.round(R.profit))+", expenses "+Math.round(R.exp)+(R.dead?", dead/loss "+Math.round(R.dead):"")); }catch(e){} }
+  rp(t,t,"TODAY"); rp(mon+"-01",t,"THIS MONTH"); rp(pm+"-01",pmEnd,"LAST MONTH");
+  try{ var Lg=SH.ledger(); var cu=(Lg.cust||[]).filter(function(e){ return e.owed>0.004; }).sort(function(a,b){ return b.owed-a.owed; }).slice(0,20);
+   L.push("CUSTOMERS WHO OWE (total "+Math.round(Lg.custTotal||0)+"): "+(cu.map(function(e){ return e.n+" "+Math.round(e.owed); }).join("; ")||"none"));
+   L.push("TO PAY SUPPLIERS (total): "+Math.round(Lg.supTotal||0)); }catch(e){}
+  try{ var pr=SH.products().filter(function(x){ return !x.comp; }).slice(0,120);
+   L.push("ITEMS (name | stock | low-stock mark | price): "+pr.map(function(x){ return x.n+" | "+(x.nt||x.stock==null?"not counted":x.stock)+" | "+(x.low||"-")+" | "+(x.pr!=null?x.pr:"-"); }).join("; ")); }catch(e){}
+  return "TODAY "+t+". SHOP BOOK.\n"+L.join("\n");
+ }
+ function ctxTravel(){
+  var B=typeof window.tcTrBills==="function"?window.tcTrBills():[], d=DB()||{}, t=today(), mon=t.slice(0,7), L=[];
+  var y0=+mon.slice(0,4), m0=+mon.slice(5,7)-1; if(m0<1){ m0=12; y0--; } var pm=y0+"-"+p2(m0), pmEnd=pm+"-"+p2(new Date(y0,m0,0).getDate());
+  var vs=vehList(B).map(function(v){ return (v.name||"")+(v.no?" "+v.no:""); }).filter(Boolean);
+  if(vs.length) L.push("VEHICLES: "+vs.join("; "));
+  function bk(a,b,nm){ try{ var K=typeof window.tcTrBook==="function"?window.tcTrBook(a,b):null; if(!K) return;
+   var per=[]; Object.keys(K.veh||{}).forEach(function(id){ var g=K.veh[id], v=((d.accVehicles||[]).filter(function(x){ return String(x.id)===String(id); })[0])||{}; per.push((v.name||v.no||id)+" in "+Math.round(g.inc)+" out "+Math.round(g.out)); });
+   L.push(nm+" ACCOUNTS BOOK: income "+Math.round(K.inc)+", expenses "+Math.round(K.out)+(per.length?" (per vehicle: "+per.join("; ")+")":"")); }catch(e){} }
+  bk(t,t,"TODAY"); bk(mon+"-01",t,"THIS MONTH"); bk(pm+"-01",pmEnd,"LAST MONTH");
+  var bs=B.slice().sort(function(a,b){ return String(b.d).localeCompare(String(a.d)); }).slice(0,40);
+  L.push("FINISHED TRIP BILLS, newest first (date | vehicle | customer | from-to | amount | paid | due): "+(bs.map(function(b){ return [b.d,[b.vn,b.veh].filter(Boolean).join(" "),b.nm||"-",[b.from,b.to].filter(Boolean).join("-")||"-",Math.round(b.fin),Math.round(b.paid),Math.round(b.bal)].join(" | "); }).join("; ")||"none"));
+  var lv=((d.liveTrips)||[]).filter(function(x){ return x&&x.startAt; }).slice().sort(function(a,b){ return String(b.startAt).localeCompare(String(a.startAt)); }).slice(0,15);
+  L.push("LIVE TRIP LOG, newest first (start | end | status | vehicle | customer | from-to | km): "+(lv.map(function(x){ var e=null; (x.stops||[]).forEach(function(z){ if(z&&z.type==="end") e=z; });
+   return [String(x.startAt).replace("T"," "),e?String(e.at).replace("T"," "):"-",x.status||"-",[x.vehicle,x.vehicleNo].filter(Boolean).join(" ")||"-",x.customer||"-",[x.startPlace,e&&e.place].filter(Boolean).join("-")||"-",(e&&+e.km&&+x.startKm)?Math.max(0,+e.km-(+x.startKm)):"-"].join(" | "); }).join("; ")||"none"));
+  var by={}; B.forEach(function(b){ if(b.bal>=1){ var k=b.nm||"-"; by[k]=(by[k]||0)+b.bal; } });
+  var du=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }).slice(0,20);
+  L.push("CUSTOMERS WHO OWE: "+(du.map(function(k){ return k+" "+Math.round(by[k]); }).join("; ")||"none"));
+  return "TODAY "+t+". TAXI / TRAVEL BOOK (amounts in rupees).\n"+L.join("\n");
+ }
+ window.tcVoCtx=function(){
+  var c=""; try{ c=(shopPage()&&shopBook())?ctxShop():(travelOn()&&DB()?ctxTravel():""); }catch(e){ c=""; }
+  c=String(c||"").replace(/\b\d{10}\b/g,"");   /* never a phone number */
+  return c.length>6000?c.slice(0,6000):c;
+ };
+
  /* "when was the last trip (of Marazzo)?" - owner 2026-12-05: the answer used to be this month's money summary. All dates, not one period:
     the last finished trip (bill) and the Live Trip Log (a trip still running is told too). */
  function dmy(d){ d=String(d||""); return /^\d{4}-\d{2}-\d{2}/.test(d)?d.slice(8,10)+"-"+d.slice(5,7)+"-"+d.slice(0,4):d; }
@@ -557,15 +599,21 @@
    closeSheet(); try{ r.fn(); }catch(e){} return;
   }else h='<div style="background:#fdecec;border-radius:10px;padding:10px;font-size:14px;line-height:1.4">'+E(msg)+'</div>';
   /* IN-APP AI (tc-ai.js, 2026-11-19): help with no answer -> the AI is asked by itself; other help / "did not understand" -> an "Ask AI" button */
-  var aiQ=String(tx.value||"").trim(), aiOn=typeof window.tcAskAi==="function"&&aiQ.length>=3&&(r.kind==="help"||r.kind==="none");
-  if(aiOn) h+='<div id="tcVoAiOut" style="margin-top:8px"></div>'+(r.miss?'':'<button type="button" id="tcVoAiGo" style="margin-top:6px;padding:8px 14px;border:1px solid #7b5cd6;border-radius:999px;background:#f4f0ff;color:#4b2fa8;font-size:13.5px;font-weight:700">&#10024; '+E(QL==="ml"?"AI-യോട് ചോദിക്കൂ":(QL==="en"?"Ask AI":tr("Ask AI","AI-യോട് ചോദിക്കൂ")))+'</button>');
+  var aiQ=String(tx.value||"").trim(), aiOn=typeof window.tcAskAi==="function"&&aiQ.length>=3&&(r.kind==="help"||r.kind==="none"||r.kind==="answer");
+  /* 2026-12-05: under EVERY answer; for a figures answer / "did not understand" the tap also sends this phone's own figures (no phone numbers) */
+  var aiData=aiOn&&r.kind!=="help"&&typeof window.tcVoCtx==="function";
+  var aiML=QL==="ml"||(!QL&&tr("en","ml")==="ml");
+  if(aiOn) h+='<div id="tcVoAiOut" style="margin-top:8px"></div>'+(r.miss?'':'<button type="button" id="tcVoAiGo" style="margin-top:6px;padding:8px 14px;border:1px solid #7b5cd6;border-radius:999px;background:#f4f0ff;color:#4b2fa8;font-size:13.5px;font-weight:700">&#10024; '+E(aiML?"AI-യോട് ചോദിക്കൂ":"Ask AI")+'</button>'+
+   (aiData?'<div id="tcVoAiNote" style="margin-top:4px;font-size:11.5px;color:#6b6b80;line-height:1.35">'+E(aiML?"അമർത്തിയാൽ ഈ ചോദ്യവും ഇതിന് വേണ്ട നിങ്ങളുടെ കണക്കുകളും (ഫോൺ നമ്പർ ഇല്ലാതെ) Cloudflare AI-യിലേക്ക് പോകും. ഉത്തരം കൊടുത്താൽ അവിടെയും നമ്മുടെ സെർവറിലും സൂക്ഷിക്കില്ല, AI ട്രെയിനിങ്ങിന് ഉപയോഗിക്കില്ല.":"Tapping sends this question and the figures it needs (no phone numbers) to Cloudflare AI. Not kept there or on our server after the answer, not used to train AI.")+'</div>':''));
   out.innerHTML=h;
   if(aiOn){
    var aiL=QL||(tr("en","ml")==="ml"?"ml":"en");
    var askAi=function(){
     var o=$("tcVoAiOut"), b=$("tcVoAiGo"); if(!o) return; if(b) b.remove();
     o.innerHTML='<div style="background:#f4f0ff;border-radius:10px;padding:10px;font-size:14px;color:#4b2fa8">&#10024; '+E(aiL==="ml"?"AI ആലോചിക്കുന്നു...":"The AI is thinking...")+'</div>';
-    window.tcAskAi(aiQ,aiL).then(function(t){
+    var nt=$("tcVoAiNote"); if(nt) nt.remove();
+    var cx=""; if(aiData){ try{ cx=window.tcVoCtx()||""; }catch(e){ cx=""; } }
+    window.tcAskAi(aiQ,aiL,cx).then(function(t){
      var o2=$("tcVoAiOut"); if(!o2) return;
      if(r.miss){ var hb=out.firstElementChild; if(hb&&hb!==o2&&hb.id!=="tcVoAiOut") hb.style.display="none"; }   /* the AI answered: the "not found in the help" box is not needed */
      o2.innerHTML='<div style="background:#f4f0ff;border:1px solid #d9cdfb;border-radius:10px;padding:10px;font-size:15px;line-height:1.5;white-space:pre-line"><div style="font-size:12px;font-weight:800;color:#4b2fa8;margin-bottom:3px">&#10024; AI</div>'+E(t)+'</div>'+
