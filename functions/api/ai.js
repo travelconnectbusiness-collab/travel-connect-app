@@ -8,6 +8,8 @@ import { verifyAdminToken } from "./_auth_helper.js";
    The phone first answers from its own help (tc-vohelp.js, works offline, free). Only a question the help cannot answer well comes here.
    WHAT IS SENT: the question, the language, the kind of business on screen and the app-help notes closest to the question
    (the app's own help text). NEVER the user's accounts, bills, customers or figures. The question is not stored (only a count).
+   2026-12-05 (owner): EXCEPT when the person taps "Ask AI" under an answer of the voice sheet - then a short summary of HIS OWN book (ctx, no
+   phone numbers) comes with that one question; it is used for that answer only: not cached, not stored, not logged.
    COST: Workers AI is free up to 10,000 "neurons" a day. One answer is about 30-60 neurons, so:
      - a daily total for the whole app (AI_DAY_LIMIT, default 200) and per phone (AI_USER_DAY, default 15; Premium / Platinum 30),
      - the same question on the same kind of page within 7 days comes from ai_cache (no AI call, no count).
@@ -66,7 +68,7 @@ async function levelOf(env, mobile) {
   } catch (e) { return 0; }
 }
 
-function prompt(lang, biz, notes) {
+function prompt(lang, biz, notes, ctx) {
   const L = lang === "en" ? "English" : "Malayalam (simple, everyday Kerala Malayalam in Malayalam letters; keep app button names in English as they appear in the app)";
   const n = notes.length
     ? notes.map((x, i) => "[" + (i + 1) + "] " + x).join("\n")
@@ -86,7 +88,10 @@ function prompt(lang, biz, notes) {
     "- For advertising / getting more customers: give practical steps (e.g. WhatsApp Business: catalogue, status, broadcast list, business profile) and mention the app's own Share card / Shop window when it fits.\n" +
     "- Keep it short: at most 6 short lines, numbered steps when there are steps. Plain text, no markdown, no tables. Always finish the last sentence.\n" +
     "- Never ask for or repeat OTPs, passwords, codes or card numbers. Never claim to have done anything in the app; you only explain.\n" +
-    "- You do not see the user's accounts or figures. For figures, tell them to ask the voice button, e.g. \"profit this month\".";
+    (ctx
+      ? "- THE USER'S OWN FIGURES are given below (from his phone, sent because he tapped Ask AI). For any question about his trips, bills, money, customers, stock or dues answer ONLY from them: give the exact dates, names and amounts found there; add or compare them when asked; if the answer is not in them, say plainly that it is not in the app's records - never guess or invent a figure. Amounts are rupees. Dates are YYYY-MM-DD: write them as DD-MM-YYYY.\n" +
+        "THE USER'S OWN FIGURES:\n" + ctx
+      : "- You do not see the user's accounts or figures. For figures, tell them to ask the voice button, e.g. \"profit this month\".");
 }
 
 async function runAi(env, sys, q, history) {
@@ -139,9 +144,11 @@ export async function onRequestPost({ request, env }) {
   /* the last 2 questions + answers of this conversation (a follow-up question); not stored, and such answers are not cached */
   const history = (Array.isArray(body.history) ? body.history : []).slice(-2).map((h) => ({ q: clean(h && h.q, 400), a: clean(h && h.a, 1200) })).filter((h) => h.q && h.a);
 
+  /* 2026-12-05: the user's own figures (only when he tapped Ask AI under an answer) - never cached, never stored, never logged */
+  const ctx = clean(body.ctx, 6000).replace(/\b\d{10}\b/g, "");
   const k = await sha("ai10|" + lang + "|" + biz + "|" + q.toLowerCase().replace(/\s+/g, " ") + "|" + (await sha(notes.join("\n"))));
   try {
-    const hit = history.length ? null : await env.DB.prepare("SELECT text, at FROM ai_cache WHERE k=?").bind(k).first();
+    const hit = (history.length || ctx) ? null : await env.DB.prepare("SELECT text, at FROM ai_cache WHERE k=?").bind(k).first();
     if (hit && Date.now() - Date.parse(hit.at) < CACHE_DAYS * 86400000) return j({ ok: true, text: hit.text, cached: 1 });
   } catch (e) {}
 
@@ -150,10 +157,10 @@ export async function onRequestPost({ request, env }) {
   if (!(await take(env, mobile, userLimit))) return j({ ok: false, error: "user_limit", limit: userLimit }, 429);
   if (!(await take(env, "*", envInt(env.AI_DAY_LIMIT, 200)))) { await giveBack(env, mobile); return j({ ok: false, error: "day_limit" }, 429); }
 
-  const r = await runAi(env, prompt(lang, biz, notes), q, history);
+  const r = await runAi(env, prompt(lang, biz, notes, ctx), q, history);
   if (r.error) { await giveBack(env, mobile); await giveBack(env, "*"); return j({ ok: false, error: r.error }, 502); }
   try {
-    if (!history.length) await env.DB.prepare("INSERT INTO ai_cache (k, text, at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET text=excluded.text, at=excluded.at").bind(k, r.text, new Date().toISOString()).run();
+    if (!history.length && !ctx) await env.DB.prepare("INSERT INTO ai_cache (k, text, at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET text=excluded.text, at=excluded.at").bind(k, r.text, new Date().toISOString()).run();
     if (Math.random() < 0.02) {
       await env.DB.prepare("DELETE FROM ai_cache WHERE at < ?").bind(new Date(Date.now() - CACHE_DAYS * 86400000).toISOString()).run();
       await env.DB.prepare("DELETE FROM ai_usage WHERE day < ?").bind(new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10)).run();
