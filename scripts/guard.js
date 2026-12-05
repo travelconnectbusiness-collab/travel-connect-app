@@ -342,7 +342,7 @@ const MARKERS = [
   ["src/tc-voice.js", "tcVoAiOut", "Voice sheet: AI answer / Ask AI button"],
   ["src/tc-voice.js", "tcVoAiNext", "Voice sheet: Ask the next question (AI keeps the conversation)"],
   ["src/tc-voice.js", "var t=$(\"tcVoTx\"); if(t) t.value=txt;", "Voice: words coming back after the sheet is closed do not crash"],
-  ["functions/api/ai.js", "history.length ? null", "In-app AI: follow-up questions use the last 2 Q/A, not cached"],
+  ["functions/api/ai.js", "(history.length || ctx) ? null", "In-app AI: follow-up questions use the last 2 Q/A, not cached"],
   ["functions/api/ai.js", "never give taxi steps to a shop", "In-app AI: answers for the user's own kind of business"],
   ["src/tc-voice.js", "function hasQ", "Voice: English question words as whole words (WhatsApp is not \"what\")"],
   ["src/tc-vohelp.js", "window.tcVoHelpTop=", "App help gives the AI the closest help notes"],
@@ -930,7 +930,11 @@ const MARKERS = [
   ["src/tc-searchbar.js", "tcSbOn", "Search bar marks the page that is open"],
   ["src/tc-upgrade.js", "document.querySelector(\"#tcDirList\")||location.hash===\"#directory\"", "Owner's own cards not shown on the Local Directory page"],
   ["src/tc-voice.js", "function lastTrip(", "Voice: 'when was the last trip (of Marazzo)?' answered from bills + Live Trip Log"],
-  ["src/tc-regdocs.js", "/src/tc-voice.js?v=20261205b", "tc-regdocs loads the new tc-voice.js"],
+  ["src/tc-regdocs.js", "/src/tc-voice.js?v=20261205c", "tc-regdocs loads the new tc-voice.js"],
+  ["src/tc-regdocs.js", "/src/tc-ai.js?v=20261205a", "tc-regdocs loads the new tc-ai.js"],
+  ["src/tc-voice.js", "window.tcVoCtx=", "Ask AI under every answer, with this phone's own figures (no phone numbers)"],
+  ["src/tc-ai.js", "window.tcAskAi=function(q,lang,ctx)", "tcAskAi sends the figures only when tapped"],
+  ["privacy.html", "Ask AI", "Privacy: what Ask AI sends"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
 ];
 
