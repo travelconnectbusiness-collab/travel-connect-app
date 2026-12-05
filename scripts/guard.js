@@ -930,7 +930,8 @@ const MARKERS = [
   ["src/tc-searchbar.js", "tcSbOn", "Search bar marks the page that is open"],
   ["src/tc-upgrade.js", "document.querySelector(\"#tcDirList\")||location.hash===\"#directory\"", "Owner's own cards not shown on the Local Directory page"],
   ["src/tc-voice.js", "function lastTrip(", "Voice: 'when was the last trip (of Marazzo)?' answered from bills + Live Trip Log"],
-  ["src/tc-regdocs.js", "/src/tc-voice.js?v=20261205a", "tc-regdocs loads the new tc-voice.js"],
+  ["src/tc-regdocs.js", "/src/tc-voice.js?v=20261205b", "tc-regdocs loads the new tc-voice.js"],
+  ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
 ];
 
 /* ---------- helpers ---------- */
