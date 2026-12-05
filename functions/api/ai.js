@@ -69,7 +69,7 @@ async function levelOf(env, mobile) {
 }
 
 function prompt(lang, biz, notes, ctx) {
-  const L = lang === "en" ? "English" : "Malayalam (simple, everyday Kerala Malayalam in Malayalam letters; keep app button names in English as they appear in the app)";
+  const L = lang === "en" ? "English" : "Malayalam (simple, everyday Kerala Malayalam in Malayalam letters, modern spelling with the atomic chillu letters ൻ ർ ൽ ൾ ൺ - e.g. അവൻ, കണ്ണൂർ, എയർപോർട്ട്, ഇപ്പോൾ - never ന് / ര് / ല് / ള് for them; keep app button names in English as they appear in the app)";
   const n = notes.length
     ? notes.map((x, i) => "[" + (i + 1) + "] " + x).join("\n")
     : "(no matching help note)";
@@ -90,8 +90,26 @@ function prompt(lang, biz, notes, ctx) {
     "- Never ask for or repeat OTPs, passwords, codes or card numbers. Never claim to have done anything in the app; you only explain.\n" +
     (ctx
       ? "- THE USER'S OWN FIGURES are given below (from his phone, sent because he tapped Ask AI). For any question about his trips, bills, money, customers, stock or dues answer ONLY from them: give the exact dates, names and amounts found there; add or compare them when asked; if the answer is not in them, say plainly that it is not in the app's records - never guess or invent a figure. Amounts are rupees. Dates are YYYY-MM-DD: write them as DD-MM-YYYY.\n" +
+        "- Write the names of people, places and vehicles exactly as they are in the figures (English letters are fine) - do not translate or re-spell them.\n" +
         "THE USER'S OWN FIGURES:\n" + ctx
       : "- You do not see the user's accounts or figures. For figures, tell them to ask the voice button, e.g. \"profit this month\".");
+}
+
+/* 2026-12-05 (owner: "the AI's Malayalam has odd letters" - പ്രകാശന്, കണ്ണൂര്, എയര് പോര്ട്ട്, dates 2026-11-15): tidy the answer -
+   old two-part chillu (with or without the joiner) -> the modern single letter where it can only be a chillu: ർ at a word end or before a
+   consonant except യ (കാര്യം stays); ർ ൽ ൾ ൺ at a word end only after a plain letter or vowel sign (ആണ്, കണ്ണ്, കള്ള്, ചില്ല് stay);
+   ല്ല / ള്ള / ണ്ണ inside words stay; ന് is left alone (അവന് "to him" is right). Dates YYYY-MM-DD -> DD-MM-YYYY (both languages). */
+function tidy(t, lang) {
+  t = String(t || "").replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3-$2-$1");
+  if (lang !== "ml") return t;
+  const MLL = "\u0D00-\u0D7F";
+  t = t.replace(/ന്\u200D/g, "ൻ").replace(/ര്\u200D/g, "ർ").replace(/ല്\u200D/g, "ൽ").replace(/ള്\u200D/g, "ൾ").replace(/ണ്\u200D/g, "ൺ");
+  t = t.replace(new RegExp("ര്(?=[\u0D15-\u0D2E\u0D30-\u0D39](?!\u0D4D?$))", "g"), function (m, off, all) { return all[off + 2] === "\u0D2F" ? m : "ർ"; });
+  /* at a word end only after a plain letter or a vowel sign - not after another virama (കണ്ണ്, കള്ള്, ചില്ല്) or a vowel letter (ആണ്) */
+  const PRE = "([\u0D15-\u0D39\u0D3E-\u0D4C])";
+  t = t.replace(new RegExp(PRE + "ര്(?![" + MLL + "])", "g"), "$1ർ");
+  t = t.replace(new RegExp(PRE + "ല്(?![" + MLL + "])", "g"), "$1ൽ").replace(new RegExp(PRE + "ള്(?![" + MLL + "])", "g"), "$1ൾ").replace(new RegExp(PRE + "ണ്(?![" + MLL + "])", "g"), "$1ൺ");
+  return t;
 }
 
 async function runAi(env, sys, q, history) {
@@ -159,6 +177,7 @@ export async function onRequestPost({ request, env }) {
 
   const r = await runAi(env, prompt(lang, biz, notes, ctx), q, history);
   if (r.error) { await giveBack(env, mobile); await giveBack(env, "*"); return j({ ok: false, error: r.error }, 502); }
+  r.text = tidy(r.text, lang);
   try {
     if (!history.length && !ctx) await env.DB.prepare("INSERT INTO ai_cache (k, text, at) VALUES (?,?,?) ON CONFLICT(k) DO UPDATE SET text=excluded.text, at=excluded.at").bind(k, r.text, new Date().toISOString()).run();
     if (Math.random() < 0.02) {
