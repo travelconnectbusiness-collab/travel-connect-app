@@ -510,8 +510,32 @@
   $("tcVoTx").addEventListener("keydown",function(e){ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); go(); } });
  }
  function closeSheet(){ stopListen(); var o=$("tcVoSheet"); if(o) o.remove(); pending=null; }
+ /* Read aloud (owner 2026-12-05: the voice said "arrow mark", "dot", "comma" ...): the text is made speakable first - signs and emoji
+    go, "A → B" becomes "A മുതൽ B വരെ" / "A to B", dates are said as "28 നവംബർ 2026", km as kilometre, " - " and ":" become pauses.
+    The words on the screen are not changed. */
+ var MON_ML=["ജനുവരി","ഫെബ്രുവരി","മാർച്ച്","ഏപ്രിൽ","മേയ്","ജൂൺ","ജൂലൈ","ഓഗസ്റ്റ്","സെപ്റ്റംബർ","ഒക്ടോബർ","നവംബർ","ഡിസംബർ"];
+ var MON_EN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+ function sayable(t,ml){
+  t=String(t||"");
+  t=t.replace(/\b(\d{1,2})-(\d{1,2})-(\d{4})\b/g,function(m,d,mo,y){ var i=+mo-1; if(i<0||i>11) return m; return (+d)+" "+(ml?MON_ML[i]:MON_EN[i])+" "+y; });
+  t=t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g,function(m,y,mo,d){ var i=+mo-1; if(i<0||i>11) return m; return (+d)+" "+(ml?MON_ML[i]:MON_EN[i])+" "+y; });
+  t=t.replace(/([^,.;:\n→]+?)\s*(?:→|->|⟶|➜|=>)\s*([^,.;:\n→]+)/g,function(m,a,b){ var lead=/^\s/.test(a)?" ":""; return lead+(ml?a.trim()+" മുതൽ "+b.trim()+" വരെ":a.trim()+" to "+b.trim()); });
+  t=t.replace(/(\d)\s*km\b/gi,ml?"$1 കിലോമീറ്റർ":"$1 kilometres");
+  t=t.replace(/(\d)\s*%/g,ml?"$1 ശതമാനം":"$1 percent");
+  t=t.replace(/[\u{1F000}-\u{1FAFF}\u2190-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F\u200D]/gu," ");
+  t=t.replace(/[•·|*#_~"'`“”‘’()\[\]{}<>«»›‹▶►▸]/g," ");
+  t=t.replace(/(\d):(\d)/g,"$1\u0001$2").replace(/\s*:\s*/g,", ").replace(/\u0001/g,":");   /* 10:30 stays a time */
+  t=t.replace(/\s+[-–—]\s+/g,", ").replace(/(\D)\/(\D)/g,"$1 $2").replace(/\.{2,}|…/g,". ");
+  t=t.replace(/\s*\n+\s*/g,". ").replace(/\s*,\s*(,\s*)+/g,", ").replace(/\s{2,}/g," ").replace(/\s+([,.?!])/g,"$1").replace(/\.(\s*\.)+/g,".").replace(/,\s*\./g,".");
+  return t.trim();
+ }
+ window.tcVoSayable=sayable;   /* for the test */
  function speak(text){
-  try{ if(!window.speechSynthesis) return; speechSynthesis.cancel(); var u=new SpeechSynthesisUtterance(text); u.lang=lang(); speechSynthesis.speak(u); }catch(e){}
+  try{
+   if(!window.speechSynthesis) return; speechSynthesis.cancel();
+   var ml=/[\u0D00-\u0D7F]/.test(String(text||""));
+   var u=new SpeechSynthesisUtterance(sayable(text,ml)); u.lang=ml?"ml-IN":(/[a-z]/i.test(String(text||""))?"en-IN":lang()); speechSynthesis.speak(u);
+  }catch(e){}
  }
  function go(){
   var tx=$("tcVoTx"), out=$("tcVoOut"); if(!tx||!out) return;
