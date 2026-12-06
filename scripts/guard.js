@@ -936,9 +936,9 @@ const MARKERS = [
   ["src/tc-ai.js", "window.tcAskAi=function(q,lang,ctx)", "tcAskAi sends the figures only when tapped"],
   ["privacy.html", "Ask AI", "Privacy: what Ask AI sends"],
   ["functions/api/ai.js", "r.text = tidy(r.text, lang)", "AI answers: modern Malayalam chillu letters, dates DD-MM-YYYY"],
-  ["src/tc-shopui.js", "function saQuick(", "Shop sale: quick bar (total, Cash / UPI ..., Save) at the top of the cart"],
-  ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the page goes back up"],
-  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261206a", "tc-regdocs loads the new tc-shopui.js"],
+  ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
+  ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
+  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261206b", "tc-regdocs loads the new tc-shopui.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
 ];
 
