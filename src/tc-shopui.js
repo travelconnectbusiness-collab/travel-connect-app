@@ -527,13 +527,14 @@
  function pwRedraw(id){ var e=$("pw_"+id); if(e) e.innerHTML=pwInner(id); pwRest(id); }
  function pwReadCu(w){ var c=w.cuId&&$(w.cuId); if(c) w.cu=(c.value||"").replace(/\s+/g," ").trim(); }
  function pwReadIn(w){ pmList().forEach(function(m){ var e=$("pw_"+w.id+"_"+m[0]); if(e) w.sp[m[0]]=e.value; }); }
- window.tsPwPm=function(id,m){ var w=PW[id]; if(!w) return; pwReadCu(w); w.pm=m; pwRedraw(id); };
+ window.tsPwPm=function(id,m){ var w=PW[id]; if(!w) return; pwReadCu(w); w.pm=m; pwRedraw(id); quickSync(id); };
+ function quickSync(id){ try{ if(id!=="sa"||!U.sale) return; var q=$("saQuick"); if(q&&typeof saQuickHtml==="function") q.outerHTML=saQuickHtml(); }catch(e){} }   /* the sale's quick bar shows the same choice */
  window.tsPwCu=function(id){ var w=PW[id]; if(w) pwReadCu(w); };
  window.tsPwSplit=function(id){
   var w=PW[id]; if(!w) return; pwReadCu(w);
   if(!w.split){ w.split=true; w.sp={}; if(w.tot>0) w.sp[w.pm]=String(Math.round(w.tot*100)/100); }
   else { pwReadIn(w); var best=w.pm, bv=-1; pmList().forEach(function(m){ var v=pwNum(w.sp[m[0]]); if(v>bv){ bv=v; best=m[0]; } }); if(bv>0) w.pm=best; w.split=false; }
-  pwRedraw(id);
+  pwRedraw(id); quickSync(id);
  };
  window.tsPwIn=function(id){ var w=PW[id]; if(!w) return; pwReadIn(w); pwRest(id); };
  window.tsPwFill=function(id,m){
@@ -648,6 +649,35 @@
   s.cart.push(ln);
   s.sel=null; $("saSel").innerHTML=""; saCart();
   var i=$("pk_sa_i"); if(i) i.focus();
+  saTop();
+ };
+ /* 2026-12-06 (owner: typing in many sales from his mother's notebook - after every Add he had to scroll down for Cash / UPI and Save):
+    after Add the page goes back up to the search box, and the cart starts with a QUICK BAR - total, Cash / UPI / Card / Bank / Credit
+    chips (the same choice as the payment chips further down) and Save. Split payment, credit customer, seller, date, customer / note and
+    "Save and give bill" stay below as before. */
+ function saTop(){
+  try{
+   var i=$("pk_sa_i"), box=i&&i.closest?i.closest(".tsC"):null; if(!box) return;
+   /* the shop screens may scroll inside their own full-screen layer (with its own top bar) or in the page (under the app header + search bar) */
+   var inLayer=false, e=box.parentElement; while(e&&e!==document.body){ var cs=getComputedStyle(e); if(cs.position==="fixed"){ inLayer=true; break; } e=e.parentElement; }
+   var off=8; if(inLayer) off+=64; else ["topHeader","tcSearchBar"].forEach(function(id){ var h=$(id); if(h) off+=h.offsetHeight||0; });
+   box.style.scrollMarginTop=off+"px";
+   box.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch(e){}
+ }
+ function saQuick(tot){
+  var w=PW.sa, n=U.sale.cart.length;
+  var chips=(w&&w.split)?'<span class="tsM">'+E(T("പല രീതിയിൽ - താഴെ നോക്കുക","Split - see below"))+'</span>':
+   pmList().map(function(m){ return '<span class="tsChip'+(w&&w.pm===m[0]?" on":"")+'" style="padding:6px 10px;margin:3px 4px 3px 0;font-size:14px" onclick="tsSaQuickPm(\''+m[0]+'\')">'+m[1]+' '+E(T(m[2],m[3]))+'</span>'; }).join("");
+  return '<div id="saQuick" style="background:#eef6f4;border:1px solid #cfe3de;border-radius:14px;padding:8px 10px;margin:0 0 10px">'+
+   '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:800;font-size:17px">'+E(T("ആകെ ","Total "))+money(tot)+'</span><span class="tsM">'+n+' '+E(T("സാധനം","item"+(n>1?"s":"")))+'</span></div>'+
+   '<div style="margin-top:4px">'+chips+'</div>'+
+   '<button class="tsBtn" style="margin-top:6px" onclick="tsSaSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save sale"))+'</button></div>';
+ }
+ var saQuickHtml=function(){ return saQuick(U.sale.cart.reduce(function(a,l){ return a+l.q*l.pr; },0)); };
+ window.tsSaQuickPm=function(m){
+  tsSaPm(m);   /* tsPwPm redraws the quick bar too */
+  if(m==="K"){ var pw=$("pw_sa"); if(pw&&pw.scrollIntoView) pw.scrollIntoView({behavior:"smooth",block:"center"}); }   /* credit needs the customer's name below */
  };
  function saGstRow(s){
   if(!gstOn()) return ""; var tax=0;
@@ -657,7 +687,7 @@
  function saCart(){
   var s=U.sale, tot=s.cart.reduce(function(a,l){ return a+l.q*l.pr; },0);
   $("saCart").innerHTML=!s.cart.length?'<div class="tsM" style="text-align:center">'+E(T("വിൽക്കുന്ന സാധനം തിരഞ്ഞെടുക്കൂ","Pick the items sold"))+'</div>':
-   s.cart.map(function(l,i){ var p=SH.prod(l.p), u=p&&p.u?" "+p.u:""; return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.q)+E(u)+' × '+rt(l.rp||l.pr)+(p&&p.u?' / '+E(p.u):'')+'</div>'+((gstOn()&&p&&p.g>0)?'<div class="tsM">'+E(gTxt(l.pr,p.g))+'</div>':'')+'</div><div><b>'+money(l.q*l.pr)+'</b> <button class="tsX" onclick="tsSaDel('+i+')">✕</button></div></div>'; }).join("")+
+   saQuick(tot)+s.cart.map(function(l,i){ var p=SH.prod(l.p), u=p&&p.u?" "+p.u:""; return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.q)+E(u)+' × '+rt(l.rp||l.pr)+(p&&p.u?' / '+E(p.u):'')+'</div>'+((gstOn()&&p&&p.g>0)?'<div class="tsM">'+E(gTxt(l.pr,p.g))+'</div>':'')+'</div><div><b>'+money(l.q*l.pr)+'</b> <button class="tsX" onclick="tsSaDel('+i+')">✕</button></div></div>'; }).join("")+
    '<div class="tsRow"><span>'+E(T("ആകെ","Total"))+'</span><span class="tsTot">'+money(tot)+'</span></div>'+
    saGstRow(s)+
    payHtml("sa")+
