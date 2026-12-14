@@ -79,16 +79,51 @@
  var EC=[["Rent","വാടക","Rent"],["Electricity","വൈദ്യുതി","Electricity"],["Wage","കൂലി","Wage"],["Packing","പാക്കിംഗ്","Packing"],["Loan EMI","ലോൺ EMI","Loan EMI"],["Miscellaneous","മറ്റ്","Other"]];
  function ecName(k){ for(var i=0;i<EC.length;i++) if(EC[i][0]===k) return T(EC[i][1],EC[i][2]); return k; }
  var X={c:"Miscellaneous"};
+ /* 2026-12-14 (owner: "in Expenses I can not see last month - I could not find the rent I paid, thought it was missing and entered it twice
+    more; I need to see this month, last month, last year, all expenses"): the list below the form has its own period - month (◀ ▶),
+    year (◀ ▶) or everything - and a "for what" filter, shows EVERY entry of that period (newest first, not only 15) with the total, and
+    marks entries that look entered twice (same kind, same amount, same month) so the extra one can be removed with ✕. */
+ X.p=X.p||{mode:"m",m:H.today().slice(0,7),y:H.today().slice(0,4)}; X.f=X.f||"";
+ function exRange(){
+  var P=X.p, t=H.today();
+  if(P.mode==="y") return [P.y+"-01-01",P.y+"-12-31",P.y];
+  if(P.mode==="all") return ["2000-01-01",t,T("എല്ലാ ചെലവുകളും","All expenses")];
+  return [P.m+"-01",monthEnd(P.m),mname(P.m)];
+ }
  UI.screen("expense",function(){
-  var t=H.today(), mo=t.slice(0,7), R=SH.report(mo+"-01",t);
+  var t=H.today(), rg=exRange(), R=SH.report(rg[0],rg[1]), P=X.p;
+  var all=R.expList.slice().sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:(String(a.ts||"")<String(b.ts||"")?1:-1); });
+  var list=X.f?all.filter(function(r){ return r.x.c===X.f; }):all, tot=list.reduce(function(s,r){ return s+(+r.x.a||0); },0);
+  var cnt={}; all.forEach(function(r){ var k=r.x.c+"|"+(+r.x.a)+"|"+String(r.d).slice(0,7); cnt[k]=(cnt[k]||0)+1; });
+  var nav=P.mode==="all"?'<b style="font-size:17px">'+E(rg[2])+'</b>':
+   '<span class="tsChip" onclick="tsExNav(-1)">◀</span><b style="font-size:17px"> '+E(rg[2])+' </b><span class="tsChip" onclick="tsExNav(1)">▶</span>';
+  var used={}; all.forEach(function(r){ used[r.x.c]=1; });
+  var fil='<span class="tsChip'+(!X.f?" on":"")+'" onclick="tsExF(\'\')">'+E(T("എല്ലാം","All"))+'</span>'+
+   EC.concat(Object.keys(used).filter(function(k){ return !EC.some(function(c){ return c[0]===k; }); }).map(function(k){ return [k,k,k]; }))
+    .filter(function(c){ return used[c[0]]; }).map(function(c){ return '<span class="tsChip'+(X.f===c[0]?" on":"")+'" onclick="tsExF(\''+E(c[0])+'\')">'+E(ecName(c[0]))+'</span>'; }).join("");
   UI.body().innerHTML=UI.stkBox()+
    '<div class="tsC"><label style="margin-top:0">'+E(T("എന്തിന്?","For what?"))+'</label><div id="exC">'+EC.map(function(c){ return '<span class="tsChip'+(X.c===c[0]?" on":"")+'" onclick="tsExC(\''+c[0]+'\')">'+E(T(c[1],c[2]))+'</span>'; }).join("")+'</div>'+
    '<label>'+E(T("തുക","Amount"))+'</label><input id="exA" type="number" inputmode="decimal">'+
    '<label>'+E(T("കുറിപ്പ് (വേണമെങ്കിൽ)","Note (optional)"))+'</label><input id="exN">'+UI.dateRow("exD",t)+
    '<button class="tsBtn" onclick="tsExSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save"))+'</button></div>'+
-   '<div class="tsC"><b>'+E(T("ഈ മാസത്തെ ചെലവ് ","This month: "))+money(R.exp)+'</b>'+
-   R.expList.slice().reverse().slice(0,15).map(function(r){ return '<div class="tsRow" onclick="if(window.tsDyExp)tsDyExp(\''+r.id+'\')"><div>'+E(ecName(r.x.c))+'<div class="tsM">'+E(UI.dmy(r.d))+(r.x.t?' · '+E(r.x.t):'')+'</div></div><div><b>'+money(r.x.a)+'</b> ✏ <button class="tsX" onclick="event.stopPropagation();tsCancel(\''+r.id+'\')">✕</button></div></div>'; }).join("")+'</div>';
- },function(){ return "🧾 "+T("ചെലവ്","Expenses"); });
+   '<div class="tsC" id="exList"><div style="text-align:center">'+
+    '<span class="tsChip'+(P.mode==="m"?" on":"")+'" onclick="tsExMode(\'m\')">'+E(T("മാസം","Month"))+'</span>'+
+    '<span class="tsChip'+(P.mode==="y"?" on":"")+'" onclick="tsExMode(\'y\')">'+E(T("വർഷം","Year"))+'</span>'+
+    '<span class="tsChip'+(P.mode==="all"?" on":"")+'" onclick="tsExMode(\'all\')">'+E(T("എല്ലാം","All"))+'</span>'+
+    '<div style="margin-top:6px">'+nav+'</div></div>'+
+   (all.length?'<div style="margin-top:6px">'+fil+'</div>':'')+
+   '<div class="tsRow" style="margin-top:4px"><b>'+E((X.f?ecName(X.f)+" - ":"")+T("ആകെ ചെലവ്","Total expenses"))+' <span class="tsM">('+list.length+')</span></b><span class="tsTot">'+money(tot)+'</span></div>'+
+   (list.length?list.map(function(r){
+     var dup=cnt[r.x.c+"|"+(+r.x.a)+"|"+String(r.d).slice(0,7)]>1;
+     return '<div class="tsRow" onclick="if(window.tsDyExp)tsDyExp(\''+r.id+'\')"><div>'+E(ecName(r.x.c))+
+      (dup?' <span style="color:#a15c00;font-size:12px;font-weight:700">⚠ '+E(T("ഒരേ തുക ഈ മാസം വീണ്ടും","same amount again this month"))+'</span>':'')+
+      '<div class="tsM">'+E(UI.dmy(r.d))+(r.x.t?' · '+E(r.x.t):'')+'</div></div><div><b>'+money(r.x.a)+'</b> ✏ <button class="tsX" onclick="event.stopPropagation();tsCancel(\''+r.id+'\')">✕</button></div></div>'; }).join("")
+    :'<div class="tsM" style="text-align:center;margin-top:8px">'+E(T("ഈ കാലയളവിൽ ചെലവ് ഇല്ല","No expenses in this period"))+'</div>')+
+   '</div>';
+  },function(){ return "🧾 "+T("ചെലവ്","Expenses"); });
+ window.tsExMode=function(m){ X.p.mode=m; UI.render(); var l=$("exList"); if(l&&l.scrollIntoView) l.scrollIntoView({block:"start"}); };
+ window.tsExNav=function(n){ var P=X.p; if(P.mode==="y") P.y=String(+P.y+n); else if(P.mode==="m") P.m=addMonth(P.m,n); UI.render(); var l=$("exList"); if(l&&l.scrollIntoView) l.scrollIntoView({block:"start"}); };
+ window.tsExF=function(c){ X.f=c; UI.render(); var l=$("exList"); if(l&&l.scrollIntoView) l.scrollIntoView({block:"start"}); };
  window.tsExC=function(c){ X.c=c; var ch=document.querySelectorAll("#exC .tsChip"); for(var i=0;i<ch.length;i++) ch[i].classList.toggle("on",EC[i][0]===c); };
  window.tsExSave=function(){
   var a=num("exA"); if(!(a>0)){ say(T("തുക നൽകുക","Enter the amount")); return; }
