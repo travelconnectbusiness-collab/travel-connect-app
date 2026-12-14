@@ -939,6 +939,8 @@ const MARKERS = [
   ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
   ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
   ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261206b", "tc-regdocs loads the new tc-shopui.js"],
+  ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
+  ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20261214a", "tc-regdocs loads the new tc-shoprep.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
 ];
 
