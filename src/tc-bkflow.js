@@ -10,7 +10,8 @@
    - Make bill opens the normal Quick Bill form already filled (or, after a trip log, the bill form filled from the log: KM, hours, stops).
    - When that bill is created the booking remembers the trip (tripId) so its money shows in Trip & Accounts under the same trip.
    - Trip done = just marks the booking finished (no bill yet). Partner bookings get Make bill / Trip done only.
-   Nothing is deleted or changed in the existing forms; the extra fields on the booking are lt (trip log id) and done. */
+   Nothing is deleted or changed in the existing forms; the extra fields on the booking are lt (trip log id) and done.
+   2026-12-16: Start trip also puts the booking's places (pickup, destinations, closing point) into the trip's Full route plan (t.plan). */
 (function(){
  if(window.__tcBkFlow) return;
  window.__tcBkFlow=1;
@@ -109,6 +110,14 @@
     var t=db.liveTrips[0], b=bById(bk);
     if(b){
      t.bookingId=bk; if(!t.note) t.note=[b.pickup,b.dest].filter(Boolean).join(" → ");
+     /* 2026-12-16: the booking's places (quotation: pickup, every destination, closing point) go into the Live Trip's "Full route"
+        plan (tc-ltextra.js) - they show as one-tap chips under "Add a stop" and the whole route opens in Google Maps at once */
+     if(!Array.isArray(t.plan)||!t.plan.length){
+      var q=qOf(b), ds=(q&&q.destinations&&q.destinations.length)?q.destinations:[(q&&q.destination)||b.dest];
+      var pl=[(q&&q.pickup)||b.pickup].concat(ds,[q&&q.returnPoint]), plan=[];
+      pl.forEach(function(x){ x=String(x||"").replace(/\s+/g," ").trim().slice(0,120); if(x&&(!plan.length||plan[plan.length-1].toLowerCase()!==x.toLowerCase())) plan.push(x); });
+      if(plan.length) t.plan=plan.slice(0,10);
+     }
      b.lt=t.id; persist(); refresh();
     }
    }
