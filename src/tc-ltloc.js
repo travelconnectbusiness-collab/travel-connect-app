@@ -12,7 +12,11 @@
    Nothing in tc-livetrip.js / core.js is edited: the buttons are put in by a MutationObserver and the save functions are wrapped.
    2026-12-16 (owner, on a real auto trip: road km said 8.2 km where the meter would say about 2.5): the place NAME was sent to Google, which found the
    village centre, not the spot. window.tcLtLocCap() now tells tc-ltextra.js the point just taken and the name it put in the box, so the road km
-   uses the exact GPS point as long as the Place box still shows that name (a typed / changed name is still looked up by name). */
+   uses the exact GPS point as long as the Place box still shows that name (a typed / changed name is still looked up by name).
+   2026-12-16 (owner: 'a spot 1 km from Valayam has no proper name - show its exact location code under the name'): every saved point also
+   shows its Google Plus Code (Open Location Code, worked out on the phone from the GPS point - free, no internet, no key), e.g. 7J4VQ3X2+GH:
+   under the Place after Take my location, in the stop's edit form and under every stop in the trip log, with Copy (paste it in Google Maps
+   search or WhatsApp: it opens exactly that spot, about 14 m) and Map (opens Google Maps there; Directions from there). */
 (function(){
  if(window.__tcLtLoc) return;
  window.__tcLtLoc=1;
@@ -117,7 +121,9 @@
      var pp=prevPoint(find(tripId),sid);
      if(pp&&tripId){ var d=km(pp.lat,pp.lon,g.lat,g.lon); if(d>=0.3) note+=" "+B("~"+d.toFixed(1)+" km straight line from the last located point (road is usually longer).","~"+d.toFixed(1)+" km നേർരേഖയിൽ കഴിഞ്ഞ ലൊക്കേഷനിൽ നിന്ന് (റോഡിലൂടെ കൂടുതൽ ആകും)."); }
     }catch(e){}
-    msg(note,false); done(); return true;
+    msg(note,false);
+    var mg=$("tcLtLocMsg"); if(mg) mg.insertAdjacentHTML("beforeend",'<div style="margin-top:2px">'+pinHtml(g.lat,g.lon)+'</div>');
+    done(); return true;
    });
   }).catch(function(){ msg(errText(2),true); done(); return false; });
  }
@@ -130,6 +136,29 @@
  };
 
  /* ---------- buttons in the forms ---------- */
+ /* Google Plus Code (Open Location Code, the open standard Google Maps uses), 10 digits = a box of about 14 x 14 m */
+ var OLC="23456789CFGHJMPQRVWX";
+ function plusCode(lat,lon){
+  lat=+lat; lon=+lon; if(!isFinite(lat)||!isFinite(lon)) return "";
+  lat=Math.max(-90,Math.min(90,lat)); lon=((lon+180)%360+360)%360-180;
+  var li=Math.floor((lat+90)*8000+1e-9), gi=Math.floor((lon+180)*8000+1e-9);
+  if(li>=1440000) li=1439999;
+  var pairs=[];
+  for(var i=0;i<5;i++){ pairs.unshift(OLC.charAt(li%20)+OLC.charAt(gi%20)); li=Math.floor(li/20); gi=Math.floor(gi/20); }
+  var c=pairs.join("");
+  return c.slice(0,8)+"+"+c.slice(8);
+ }
+ window.tcPlusCode=plusCode;
+ function pinHtml(lat,lon){
+  var pc=plusCode(lat,lon); if(!pc) return mapLink(lat,lon);
+  return '&#128205; <b style="letter-spacing:.3px">'+E(pc)+'</b> &middot; <a href="#" onclick="tcLtLocCopy(\''+E(pc)+'\');return false">&#128203; '+E(B("Copy","കോപ്പി"))+'</a> &middot; '+mapLink(lat,lon);
+ }
+ window.tcLtLocCopy=function(t){
+  var ok=function(){ try{ toast(B("Copied: ","കോപ്പി ചെയ്തു: ")+t+B(" - paste it in Google Maps search"," - Google Maps-ൽ തിരയാൻ പേസ്റ്റ് ചെയ്യുക")); }catch(e){} };
+  var old=function(){ try{ var a=document.createElement("textarea"); a.value=t; a.setAttribute("readonly",""); a.style.cssText="position:fixed;left:-999px;top:0"; document.body.appendChild(a); a.select(); document.execCommand("copy"); document.body.removeChild(a); ok(); }catch(e){ try{ window.prompt(B("Copy this code:","ഈ കോഡ് കോപ്പി ചെയ്യുക:"),t); }catch(e2){} } };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(ok,old); return; } }catch(e){}
+  old();
+ };
  function mapLink(lat,lon){ return '<a href="https://www.google.com/maps?q='+E(lat)+','+E(lon)+'" target="_blank" rel="noopener">&#128506; '+E(B("Map","മാപ്പ്"))+'</a>'; }
  function hook(){
   var mb=$("modalBody"); if(!mb) return;
@@ -147,7 +176,7 @@
    var h='<div id="tcLtLocRow" style="margin:4px 0 2px"><div style="display:flex;gap:6px;flex-wrap:wrap">'+
     '<button type="button" class="tcLtLocBtn" style="flex:1;min-width:140px" onclick="tcLtLocTake(\''+x[0]+'\',\''+tripId+'\',\''+sid+'\')">&#128205; '+E(B("Take my location","എന്റെ ലൊക്കേഷൻ എടുക്കുക"))+'</button>'+
     (addBtn&&!sid?'<button type="button" class="tcLtLocBtn" style="flex:1;min-width:140px" onclick="tcLtLocAdd(\''+tripId+'\')">&#9889; '+E(B("Add stop here","ഇവിടെ സ്റ്റോപ്പ് ചേർക്കുക"))+'</button>':'')+
-    '</div><div id="tcLtLocMsg" style="font-size:12.5px;margin-top:3px">'+(saved?'&#128205; '+E(saved.lat+", "+saved.lon)+' &middot; '+mapLink(saved.lat,saved.lon):'')+'</div></div>';
+    '</div><div id="tcLtLocMsg" style="font-size:12.5px;margin-top:3px">'+(saved?pinHtml(saved.lat,saved.lon):'')+'</div></div>';
    lab.insertAdjacentHTML("afterend",h);
   });
   /* a small map link on every stop (and the start point) that has a saved location */
@@ -156,7 +185,7 @@
    var t=find(m[1]), s=t&&(t.stops||[]).filter(function(z){ return z.id===m[2]; })[0];
    var item=b.closest(".listitem"); if(!s||s.lat==null||!item||item.querySelector(".tcLtPin")) return;
    var acts=item.querySelector(".actions"), d=document.createElement("div");
-   d.className="tcLtPin muted"; d.style.cssText="font-size:12px;margin-top:2px"; d.innerHTML="&#128205; "+mapLink(s.lat,s.lon);
+   d.className="tcLtPin muted"; d.style.cssText="font-size:12px;margin-top:2px"; d.innerHTML=pinHtml(s.lat,s.lon);
    if(acts) item.insertBefore(d,acts); else item.appendChild(d);
   });
  }
