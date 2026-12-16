@@ -9,7 +9,10 @@
    Buttons: "Take my location" (fills place + time-now if empty) and, on the Add-a-stop form, "Add stop here" = take location AND add the stop in one tap.
    A stop with a saved location shows a small map link in the list and on the edit form. A hint shows the straight-line distance from the
    previous located point (roads are longer, so it is only a hint - the KM box is never changed).
-   Nothing in tc-livetrip.js / core.js is edited: the buttons are put in by a MutationObserver and the save functions are wrapped. */
+   Nothing in tc-livetrip.js / core.js is edited: the buttons are put in by a MutationObserver and the save functions are wrapped.
+   2026-12-16 (owner, on a real auto trip: road km said 8.2 km where the meter would say about 2.5): the place NAME was sent to Google, which found the
+   village centre, not the spot. window.tcLtLocCap() now tells tc-ltextra.js the point just taken and the name it put in the box, so the road km
+   uses the exact GPS point as long as the Place box still shows that name (a typed / changed name is still looked up by name). */
 (function(){
  if(window.__tcLtLoc) return;
  window.__tcLtLoc=1;
@@ -75,7 +78,8 @@
  }
 
  /* ---------- one capture ---------- */
- var cap=null, busy=false;     /* cap = what this open form has captured: {lat,lon,acc,ts} */
+ var cap=null, busy=false, capName="";     /* cap = what this open form has captured: {lat,lon,acc,ts}; capName = the text it put in the Place box */
+ window.tcLtLocCap=function(){ return cap?{lat:cap.lat,lon:cap.lon,acc:cap.acc,name:capName}:null; };
  function msg(t,bad){ var m=$("tcLtLocMsg"); if(m){ m.textContent=t||""; m.style.color=bad?"#b3261e":"#3d4a53"; } }
  function errText(c){
   if(c===1) return B("Location is blocked for this app. Allow Location in the phone settings (Chrome: menu > Settings > Site settings > Location) and tap again.","ഈ ആപ്പിന് ലൊക്കേഷൻ അനുവദിച്ചിട്ടില്ല. ഫോൺ സെറ്റിങ്സിൽ (Chrome: മെനു > Settings > Site settings > Location) അനുവദിച്ചിട്ട് വീണ്ടും ടാപ്പ് ചെയ്യുക.");
@@ -106,6 +110,7 @@
      if(!inp2.value.trim()) inp2.value="GPS "+g.lat.toFixed(4)+", "+g.lon.toFixed(4);
      note=B("Location saved, but the place name could not be found (no internet?) - type the name if you like.","ലൊക്കേഷൻ സേവ് ചെയ്തു, പക്ഷേ സ്ഥലപ്പേര് കിട്ടിയില്ല (ഇന്റർനെറ്റ് ഇല്ലേ?) - വേണമെങ്കിൽ പേര് ടൈപ്പ് ചെയ്യുക.");
     }
+    capName=String(inp2.value||"").trim();
     var at=$("ltAt"); if(at&&!at.value) at.value=nowInput();
     if(cap.acc>500) note+=" "+B("(rough location, about "+cap.acc+" m off)","(ഏകദേശ ലൊക്കേഷൻ, ഏകദേശം "+cap.acc+" മീറ്റർ വ്യത്യാസം വരാം)");
     try{
@@ -136,7 +141,7 @@
    var mm;
    if(addBtn&&(mm=/tcLtAddStop\('([^']*)'/.exec(addBtn.getAttribute("onclick")||""))) tripId=mm[1];
    if(saveBtn&&(mm=/tcLtSaveStop\('([^']*)','([^']*)'/.exec(saveBtn.getAttribute("onclick")||""))){ tripId=mm[1]; sid=mm[2]; }
-   cap=null; busy=false;
+   cap=null; busy=false; capName="";
    var saved=null;
    if(sid){ var t=find(tripId), s=t&&(t.stops||[]).filter(function(z){ return z.id===sid; })[0]; if(s&&s.lat!=null) saved=s; }
    var h='<div id="tcLtLocRow" style="margin:4px 0 2px"><div style="display:flex;gap:6px;flex-wrap:wrap">'+
