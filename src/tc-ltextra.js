@@ -54,11 +54,13 @@
   var h='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b>&#128176; '+E(B("Toll, parking & charges","ടോൾ, പാർക്കിംഗ് മുതലായവ"))+'</b><span id="tcLtxTot" style="font-weight:700">'+(total(t)>0?money2(total(t)):"")+'</span></div>'+
    '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">'+KEYS.map(function(r){
     return '<button type="button" data-k="'+r[0]+'" onclick="tcLtxPick(\''+r[0]+'\')" style="flex:none;padding:5px 11px;min-height:0;font-size:12.5px;border-radius:999px;'+(pick===r[0]?'background:#0b6b78;color:#fff;':'')+'">'+E(B(r[1],r[2]))+'</button>';
-   }).join("")+(premium()?'<button type="button" id="tcLtxMapBtn" onclick="tcLtxMapKm(\'live\')" style="flex:none;padding:5px 11px;min-height:0;font-size:12.5px;border-radius:999px">&#128205; '+E(B("Map km","മാപ്പ് KM"))+'</button>':'')+'</div>'+
+   }).join("")+(premium()?'<button type="button" id="tcLtxMapBtn" onclick="tcLtxMapKm(\'live\')" style="flex:none;padding:5px 11px;min-height:0;font-size:12.5px;border-radius:999px">&#128205; '+E(B("Map km","മാപ്പ് KM"))+'</button>'+
+    '<button type="button" id="tcLtxPlanBtn" onclick="tcLtxPlanToggle()" style="flex:none;padding:5px 11px;min-height:0;font-size:12.5px;border-radius:999px;'+(planOpen?'background:#0b6b78;color:#fff;':'')+'">&#128506; '+E(B("Full route","മുഴുവൻ റൂട്ട്"))+'</button>':'')+'</div>'+
    '<div id="tcLtxForm" style="display:'+(pick?'block':'none')+';margin-bottom:6px"><div style="font-size:12.5px;margin-bottom:3px"><b id="tcLtxWhat">'+E(pick?kname(pick):"")+'</b></div>'+
    '<div style="display:flex;gap:6px"><input id="tcLtxAmt" type="number" inputmode="decimal" placeholder="&#8377;" style="flex:1;min-width:0"><input id="tcLtxNote" placeholder="'+E(B("note (optional)","കുറിപ്പ് (ഓപ്ഷണൽ)"))+'" style="flex:2;min-width:0">'+
    '<button type="button" class="primary" onclick="tcLtxAdd()" style="flex:none">'+E(B("Add","ചേർക്കുക"))+'</button></div>'+accRow()+'<div id="tcLtxErr" class="danger" style="font-size:12.5px"></div></div>'+
    '<div id="tcLtxMapMsg" class="muted" style="font-size:12.5px"></div>'+
+   (premium()?planHtml(t):'')+
    '<div id="tcLtxList">'+listHtml(t)+'</div>';
   return h;
  }
@@ -68,6 +70,7 @@
   var keep=$("tcLtxMapMsg")?$("tcLtxMapMsg").innerHTML:"";
   box.innerHTML=boxInner(t);
   if($("tcLtxMapMsg")) $("tcLtxMapMsg").innerHTML=keep;
+  planShow();
  }
  function inject(){
   var b=$("modalBody"); if(!b) return;
@@ -76,7 +79,7 @@
    var t=find(tid); if(!t) return;
    var anchor=add.parentNode; while(anchor&&anchor!==b&&!(anchor.getAttribute&&/border:\s*2px/.test(anchor.getAttribute("style")||""))) anchor=anchor.parentNode;
    if(!anchor||anchor===b) return;
-   pick="";
+   pick=""; planOpen=false; draft=null; lastPlan=null;   /* a new Live Trip box (e.g. after a stop was added): the route panel starts closed and fresh */
    var box=document.createElement("div"); box.id="tcLtxBox"; box.setAttribute("data-tid",tid);
    box.style.cssText="border:2px solid #d9e6c8;border-radius:12px;padding:8px 10px;margin:4px 0 10px;background:#fafdf5";
    box.innerHTML=boxInner(t);
@@ -85,8 +88,9 @@
   var pl=$("ltPlace");
   if(pl&&tid&&premium()&&!$("tcLtxRoadRow")&&pl.parentNode&&pl.parentNode.parentNode){
    var rl=pl.parentNode, rr=document.createElement("div"); rr.id="tcLtxRoadRow"; rr.style.cssText="grid-column:1/-1;margin:-2px 0 2px";
-   rr.innerHTML='<button type="button" onclick="tcLtxRoad(false)" style="padding:5px 12px;min-height:0;font-size:13px">&#128739; '+E(B("Road km from the last point","അവസാന സ്ഥലത്ത് നിന്ന് റോഡ് KM"))+'</button><div id="tcLtxRoadMsg" class="muted" style="font-size:12.5px;margin-top:3px"></div>';
+   rr.innerHTML='<button type="button" onclick="tcLtxRoad(false)" style="padding:5px 12px;min-height:0;font-size:13px">&#128739; '+E(B("Road km from the last point","അവസാന സ്ഥലത്ത് നിന്ന് റോഡ് KM"))+'</button><div id="tcLtxRoadMsg" class="muted" style="font-size:12.5px;margin-top:3px"></div><div id="tcLtxPlanChips"></div>';
    rl.parentNode.insertBefore(rr,rl.nextSibling);
+   drawChips();
    pl.addEventListener("change",function(){ window.tcLtxRoad(true); });
   }
   var tk=$("ltTotalKm");
@@ -237,6 +241,88 @@
   });
  };
  var roadBusy=false, roadSeq=0, roadKey="";
+
+ /* ---------- 5) FULL ROUTE AT ONCE (Premium, 2026-12-16) ----------
+    Owner: "instead of giving the pickup, going there, then giving the customer's place - give them all together from here".
+    The charges box gets a "Full route" chip: from the last point (last stop, else the start - its GPS point when it has one) type the pickup,
+    the drop and any places in between (up to 10) -> one road km + time for the whole route (Google first, free map as fall-back) with
+    "Route map" and "Open in Google Maps" (all places in order = navigation for the whole route). The places are kept with the trip (t.plan) and
+    show as small chips under the Place box of "Add a stop": one tap fills the Place (and its road km). Stops are still added as before, with the meter KM. */
+ var planOpen=false, draft=null, planTid="", lastPlan=null, chipList=[];
+ function lastPt(t){
+  var real=(t.stops||[]).filter(function(s){ return s.type!=="end"; }).sort(function(a,b){ return String(a.at).localeCompare(String(b.at)); });
+  var ls=real.length?real[real.length-1]:null;
+  return ls?{label:ls.place||"-",lat:ls.lat,lon:ls.lon,text:ls.place}:{label:t.startPlace||B("Start","പുറപ്പാട്"),lat:t.startLat,lon:t.startLon,text:t.startPlace};
+ }
+ function planHtml(t){
+  if(!planOpen) return "";
+  if(!draft||planTid!==t.id){ planTid=t.id; draft=(Array.isArray(t.plan)?t.plan:[]).filter(function(n){ return !(t.stops||[]).some(function(s){ return sameText(s.place,n); }); }); if(!draft.length) draft=["",""]; }   /* places already reached are left out */
+  var from=lastPt(t), n=draft.length;
+  var rows=draft.map(function(v,i){
+   var ph=(i===0&&n>1)?B("Pickup place","പിക്കപ്പ് സ്ഥലം"):(i===n-1?B("Drop place","ഇറക്കേണ്ട സ്ഥലം"):B("Place on the way","വഴിയിലെ സ്ഥലം"));
+   return '<div style="display:flex;gap:6px;margin-top:4px"><input id="tcLtxPl'+i+'" value="'+E(v)+'" placeholder="'+E((i+1)+". "+ph)+'" oninput="tcLtxPlanIn('+i+',this.value)" style="flex:1;min-width:0">'+
+    (n>1?'<button type="button" onclick="tcLtxPlanDel('+i+')" style="flex:none;padding:0 10px;min-height:0;font-size:15px;line-height:24px" aria-label="remove">&times;</button>':'')+'</div>';
+  }).join("");
+  return '<div id="tcLtxPlan" style="border-top:1px solid #e3eef0;margin-top:6px;padding-top:6px"><div style="font-size:12.5px"><b>&#128506; '+E(B("Full route","മുഴുവൻ റൂട്ട്"))+'</b> <span class="muted">'+E(B("from","തുടക്കം"))+': '+E(from.label||"-")+'</span></div>'+rows+
+   '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+
+   (n<10?'<button type="button" onclick="tcLtxPlanAddRow()" style="flex:none;padding:4px 11px;min-height:0;font-size:12.5px;border-radius:999px">+ '+E(B("Place","സ്ഥലം"))+'</button>':'')+
+   '<button type="button" class="primary" onclick="tcLtxPlanGo()" style="flex:none;padding:4px 14px;min-height:0;font-size:12.5px;border-radius:999px">'+E(B("Get road km","റോഡ് KM നോക്കുക"))+'</button>'+
+   ((t.plan||[]).length?'<button type="button" onclick="tcLtxPlanClear()" style="flex:none;padding:4px 11px;min-height:0;font-size:12.5px;border-radius:999px">'+E(B("Clear","മായ്ക്കുക"))+'</button>':'')+
+   '</div><div id="tcLtxPlanMsg" class="muted" style="font-size:12.5px;margin-top:3px"></div></div>';
+ }
+ function boxTrip(){ var box=$("tcLtxBox"); return box?find(box.getAttribute("data-tid")):null; }
+ function planText(r,n){
+  var mn=(r.g&&r.g.min>0&&typeof window.tcRoadKmHm==="function")?' &middot; '+E(B("about","ഏകദേശം"))+' '+E(window.tcRoadKmHm(r.g.min)):'';
+  var tx='<b>'+r.km+' km</b>'+mn+' '+E(lab(r))+' &middot; '+n+' '+E(B("places","സ്ഥലങ്ങൾ"));
+  if(r.ok.some(function(p){ return p.guess; })) tx+=' &middot; '+E(B("some places found by name","ചില സ്ഥലങ്ങൾ പേര് നോക്കി കണ്ടെത്തിയത്"));
+  if(r.miss.length) tx+=' &middot; '+E(B("not found: ","കണ്ടെത്താനായില്ല: ")+r.miss.map(function(p){ return p.label; }).join(", "));
+  if(note(r)) tx+='<br>'+E(note(r));
+  return tx;
+ }
+ function planShow(){   /* after the box is drawn again: put the last result back */
+  var m=$("tcLtxPlanMsg"), t=boxTrip();
+  if(!m||!t||!lastPlan||lastPlan.tid!==t.id) return;
+  m.style.color="#1c6b2c"; m.innerHTML=lastPlan.html; tools(m,lastPlan.r,false);
+ }
+ function drawChips(){
+  var el=$("tcLtxPlanChips"); if(!el) return;
+  var t=find(tidOf()); chipList=[];
+  if(t&&Array.isArray(t.plan)) chipList=t.plan.filter(function(n){ return !(t.stops||[]).some(function(s){ return sameText(s.place,n); }); });
+  el.innerHTML=chipList.length?'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px"><span class="muted" style="font-size:12px">&#128506; '+E(B("Planned:","പ്ലാൻ:"))+'</span>'+
+   chipList.map(function(n,i){ return '<button type="button" onclick="tcLtxPlanUse('+i+')" style="flex:none;padding:3px 10px;min-height:0;font-size:12.5px;border-radius:999px">'+E(n)+'</button>'; }).join("")+'</div>':'';
+ }
+ window.tcLtxPlanToggle=function(){ planOpen=!planOpen; draw(); if(planOpen){ var i=$("tcLtxPl0"); if(i&&!i.value) try{ i.focus(); }catch(e){} } };
+ window.tcLtxPlanIn=function(i,v){ if(draft&&i>=0&&i<draft.length) draft[i]=v; };
+ window.tcLtxPlanAddRow=function(){ if(!draft||draft.length>=10) return; var at=draft.length>1?draft.length-1:draft.length; draft.splice(at,0,""); draw(); var i=$("tcLtxPl"+at); if(i) try{ i.focus(); }catch(e){} };
+ window.tcLtxPlanDel=function(i){ if(!draft) return; draft.splice(i,1); if(!draft.length) draft=[""]; draw(); };
+ window.tcLtxPlanClear=function(){ var t=boxTrip(); if(!t) return; delete t.plan; draft=["",""]; lastPlan=null; save2(); draw(); drawChips(); };
+ window.tcLtxPlanUse=function(i){
+  var n=chipList[i], pl=$("ltPlace"); if(!n||!pl) return;
+  pl.value=n; try{ pl.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){}
+  window.tcLtxRoad(false);
+ };
+ var planBusy=false;
+ window.tcLtxPlanGo=function(){
+  var t=boxTrip(), m=$("tcLtxPlanMsg"); if(!t||!m||planBusy) return;
+  if(!premium()){ m.style.color="#a12d2d"; m.textContent=B("This is a Premium feature.","ഇത് പ്രീമിയം സൗകര്യമാണ്."); return; }
+  var names=(draft||[]).map(function(v){ return String(v||"").replace(/\s+/g," ").trim().slice(0,120); }).filter(Boolean).slice(0,10);
+  if(!names.length){ m.style.color="#a12d2d"; m.textContent=B("Type at least one place.","ഒരു സ്ഥലമെങ്കിലും ടൈപ്പ് ചെയ്യുക."); return; }
+  t.plan=names; draft=names.slice(); lastPlan=null; save2(); draw(); drawChips();
+  m=$("tcLtxPlanMsg"); if(!m) return;
+  var raw=[lastPt(t)].concat(names.map(function(n){ return {label:n,lat:null,lon:null,text:n}; })), tid=t.id;
+  planBusy=true; m.style.color=""; m.textContent=B("Getting the road distance...","റോഡ് ദൂരം എടുക്കുന്നു...");
+  viaRoad(raw).then(function(r){
+   planBusy=false;
+   lastPlan={tid:tid,r:r,html:planText(r,raw.length)};
+   var m2=$("tcLtxPlanMsg"); if(!m2) return;
+   m2.style.color="#1c6b2c"; m2.innerHTML=lastPlan.html; tools(m2,r,false);
+  }).catch(function(e){
+   planBusy=false; var m2=$("tcLtxPlanMsg"); if(!m2) return;
+   m2.style.color="#a12d2d"; tools(m2,{},false);
+   if(e&&e.code==="few") m2.textContent=B("This place could not be found on the map: ","ഈ സ്ഥലം മാപ്പിൽ കണ്ടെത്താനായില്ല: ")+(e.miss||[]).map(function(p){ return p.label; }).join(", ");
+   else m2.textContent=B("The map could not give the distance now. Try again later.","മാപ്പിൽ നിന്ന് ഇപ്പോൾ ദൂരം കിട്ടിയില്ല. പിന്നീട് ശ്രമിക്കുക.");
+  });
+ };
  window.tcLtxFillKm=function(v){ var k=$("ltKm"); if(k){ k.value=v; try{ k.dispatchEvent(new Event("input",{bubbles:true})); }catch(e){} } };
  window.tcLtxRoad=function(auto){
   var msg=$("tcLtxRoadMsg"), tid=tidOf(), t=find(tid); if(!msg||!t) return;
@@ -248,17 +334,22 @@
   var ls=real.length?real[real.length-1]:null;
   var lp=ls?{label:ls.place||"-",lat:ls.lat,lon:ls.lon,text:ls.place}:{label:t.startPlace||B("Start","പുറപ്പാട്"),lat:t.startLat,lon:t.startLon,text:t.startPlace};
   var mx=+t.startKm||0; (t.stops||[]).forEach(function(s){ if((+s.km)>mx) mx=+s.km; });
-  var rkey=(ls?ls.id:"start")+"|"+dest.toLowerCase();
+  /* 2026-12-16: the place was filled by "Take my location" (tc-ltloc.js) and not changed since -> send the exact GPS point, not the name
+     (a village name made Google measure to the village centre: 8.2 km instead of about 2.5) */
+  var dp={label:dest,lat:null,lon:null,text:dest}, cp=null;
+  try{ cp=typeof window.tcLtLocCap==="function"?window.tcLtLocCap():null; }catch(e){ cp=null; }
+  if(cp&&cp.name&&sameText(cp.name,dest)&&hasLL(cp)){ dp.lat=+cp.lat; dp.lon=+cp.lon; dp.gps=true; }
+  var rkey=(ls?ls.id:"start")+"|"+dest.toLowerCase()+(dp.gps?"|"+dp.lat+","+dp.lon:"");
   if(auto&&rkey===roadKey&&/km/.test(msg.textContent)) return;   /* same place already shown: do not redraw (keeps the Fill KM button steady) */
   roadBusy=true; var my=++roadSeq;
   msg.style.color=""; msg.textContent=B("Getting the road distance...","റോഡ് ദൂരം എടുക്കുന്നു...");
-  viaRoad([lp,{label:dest,lat:null,lon:null,text:dest}]).then(function(r){ r.pts=r.ok; return r; }).then(function(r){
+  viaRoad([lp,dp]).then(function(r){ r.pts=r.ok; return r; }).then(function(r){
    roadBusy=false; if(my!==roadSeq||!$("tcLtxRoadMsg")) return;
    roadKey=rkey;
    var y=Math.round((mx+r.km)*10)/10;
    window.__tcLtxRoadLast={tid:tid,place:dest.toLowerCase(),km:r.km,from:mx};   /* tc-ltcheck.js compares the typed KM with this */
    msg.style.color="#1c6b2c";
-   msg.innerHTML='<b>'+r.km+' km</b> '+E(lab(r)+": ")+E(lp.label)+' &rarr; '+E(dest)+(r.pts.some(function(p){ return p.guess; })?' <span class="muted">('+E(B("found by name","പേര് നോക്കി കണ്ടെത്തിയത്"))+')</span>':'')+
+   msg.innerHTML='<b>'+r.km+' km</b> '+E(lab(r)+": ")+E(lp.label)+' &rarr; '+E(dest)+(dp.gps?' <span class="muted">(&#128205; '+E(B("your location","നിങ്ങളുടെ ലൊക്കേഷൻ"))+')</span>':'')+(r.pts.some(function(p){ return p.guess; })?' <span class="muted">('+E(B("found by name","പേര് നോക്കി കണ്ടെത്തിയത്"))+')</span>':'')+
     '<br>'+E(B("Meter would show about ","മീറ്റർ ഏകദേശം "))+'<b>'+y+'</b> <button type="button" onclick="tcLtxFillKm('+y+')" style="padding:2px 10px;min-height:0;font-size:12.5px">'+E(B("Fill KM","KM നിറയ്ക്കുക"))+'</button>'+(note(r)?'<br><span class="muted">'+E(note(r))+'</span>':'');
    tools(msg,r,true);
   }).catch(function(e){
