@@ -941,12 +941,17 @@ const MARKERS = [
   ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261206b", "tc-regdocs loads the new tc-shopui.js"],
   ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
   ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20261214a", "tc-regdocs loads the new tc-shoprep.js"],
-  ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],  ["src/tc-ltloc.js", "window.tcLtLocCap=", "Take my location: its exact GPS point is handed to the road km"],
+  ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
+  ["src/tc-ltloc.js", "window.tcLtLocCap=", "Take my location: its exact GPS point is handed to the road km"],
   ["src/tc-ltextra.js", "dp.gps=true", "Road km from the last point uses the GPS point (not the village name) after Take my location"],
   ["src/tc-ltextra.js", "window.tcLtxPlanGo=", "Live Trip: Full route - pickup, drop and places together, one road km + Google Maps"],
   ["src/tc-ltextra.js", "function drawChips(", "Live Trip: planned places as chips under Add a stop"],
   ["src/tc-regdocs.js", "/src/tc-ltextra.js?v=20261216a", "tc-regdocs loads the new tc-ltextra.js"],
-  ["src/tc-regdocs.js", "/src/tc-ltloc.js?v=20261216a", "tc-regdocs loads the new tc-ltloc.js"],
+  ["src/tc-regdocs.js", "/src/tc-ltloc.js?v=20261216b", "tc-regdocs loads the new tc-ltloc.js"],
+  ["src/tc-bkflow.js", "t.plan=plan.slice(0,10)", "Start trip from a booking: its places go into the Live Trip's Full route plan"],
+  ["src/tc-regdocs.js", "/src/tc-bkflow.js?v=20261216a", "tc-regdocs loads the new tc-bkflow.js"],
+  ["src/tc-ltloc.js", "function plusCode(", "Live Trip: Google Plus Code of every saved point (exact spot, works without a place name)"],
+  ["src/tc-ltloc.js", "window.tcLtLocCopy=", "Live Trip: Copy the Plus Code for Google Maps / WhatsApp"],
 ];
 
 /* ---------- helpers ---------- */
