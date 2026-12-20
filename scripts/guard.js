@@ -952,6 +952,8 @@ const MARKERS = [
   ["src/tc-regdocs.js", "/src/tc-bkflow.js?v=20261216a", "tc-regdocs loads the new tc-bkflow.js"],
   ["src/tc-ltloc.js", "function plusCode(", "Live Trip: Google Plus Code of every saved point (exact spot, works without a place name)"],
   ["src/tc-ltloc.js", "window.tcLtLocCopy=", "Live Trip: Copy the Plus Code for Google Maps / WhatsApp"],
+  ["src/tc-daybook.js", "id=\"dbDayBal\"", "Day Book: Today's balance (the day's IN - OUT, + or -)"],
+  ["src/tc-regdocs.js", "/src/tc-daybook.js?v=20261220a", "tc-regdocs loads the new tc-daybook.js"],
 ];
 
 /* ---------- helpers ---------- */
