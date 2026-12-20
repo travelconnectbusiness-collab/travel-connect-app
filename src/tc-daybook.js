@@ -5,7 +5,8 @@
      and every entry of the day in two columns (OUT red, IN green) with what it is for.
    Balance = money received - expenses of the chosen vehicle (or all vehicles) up to that day.
    Driver tips (the driver's money) are shown greyed and are NOT in the balance.
-   Reads the book through window.__tcAbApi (tc-accbook.js); stores nothing. */
+   Reads the book through window.__tcAbApi (tc-accbook.js); stores nothing.
+   2026-12-20: "Today's balance" (the day's IN - OUT, + or -) under the IN / OUT boxes. */
 (function(){
  if(window.__tcDayBook) return;
  window.__tcDayBook=1;
@@ -84,8 +85,13 @@
   h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
    '<div style="background:#eaf6ec;border:1px solid #9fcba3;border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:13px;color:#1c5b27;font-weight:700">&#10133; '+E(lblIn)+'</div><div style="font-size:26px;font-weight:800;color:#1c6b2c;line-height:1.2">'+mny(d.dayIn)+'</div></div>'+
    '<div style="background:#fdeeee;border:1px solid #e0a3a3;border-radius:12px;padding:10px 8px;text-align:center"><div style="font-size:13px;color:#8a2323;font-weight:700">&#10134; '+E(lblOut)+'</div><div style="font-size:26px;font-weight:800;color:#a12d2d;line-height:1.2">'+mny(d.dayOut)+'</div></div></div>';
+  /* 2026-12-20 (owner): the day's own balance = that day's IN - OUT, plus or minus, right under the two boxes */
+  var dBal=Math.round((d.dayIn-d.dayOut)*100)/100, lblBal=isT?B("Today's balance","ഇന്നത്തെ ബാലൻസ്"):B("This day's balance","ഈ ദിവസത്തെ ബാലൻസ്");
+  h+='<div id="dbDayBal" style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;border:1px solid '+(dBal<0?'#e0a3a3':'#9fcba3')+';background:'+(dBal<0?'#fdeeee':'#eaf6ec')+';border-radius:12px;padding:8px 12px">'+
+   '<span style="font-size:13.5px;font-weight:700">= '+E(lblBal)+' <span class="muted" style="font-weight:400;font-size:11.5px">('+E(B("IN - OUT","വരവ് - ചെലവ്"))+')</span></span>'+
+   '<span style="font-size:22px;font-weight:800;white-space:nowrap;margin-left:8px;color:'+neg(dBal)+'">'+(dBal>0?'+':'')+mny(dBal)+'</span></div>';
   /* then how the total balance comes about */
-  var big='font-size:22px;font-weight:800';
+  var big='font-size:22px;font-weight:800;white-space:nowrap;margin-left:8px';
   h+='<div style="border:1px solid #cfd8de;border-radius:12px;padding:10px;background:#f7fafc;margin-top:8px">'+
    '<div style="display:flex;justify-content:space-between;font-size:13.5px"><span>'+E(B("Opening balance","തുടക്കത്തിലെ ബാലൻസ്"))+'</span><b style="color:'+neg(d.op.net)+'">'+mny(d.op.net)+'</b></div>'+
    '<div class="muted" style="font-size:11.5px;margin:1px 0 4px">'+E(isT?B("= all income - all expenses entered up to yesterday","= ഇന്നലെ വരെ ചേർത്ത എല്ലാ വരവും - എല്ലാ ചെലവും"):B("= all income - all expenses entered before this day","= ഈ ദിവസത്തിന് മുൻപ് വരെ ചേർത്ത എല്ലാ വരവും - എല്ലാ ചെലവും"))+'</div>'+
