@@ -4,7 +4,12 @@
    Stock, expenses, the day's account and the Excel are in tc-shoprep.js, the import of the old Google Sheet in tc-shopimp.js; they add their
    screens with window.__tcShopUi.screen(name, fn). Data and sums: window.__tcShop (tc-shop.js).
    Rules: a sale / purchase / dead-fish entry can only use a product that exists (type a few letters, tap the name) or "+ add new product";
-   a wrong entry is cancelled with the X next to it (a cancel record, nothing is overwritten). The phone Back button goes Home, then closes. */
+   a wrong entry is cancelled with the X next to it (a cancel record, nothing is overwritten). The phone Back button goes Home, then closes.
+   2026-12-23 (owner, typing a purchase line by line while buying): a line of the purchase being typed can be CHANGED (✏ opens it again with
+   its count / pack / price filled; the button says Update), and a saved bill can get MORE ITEMS (tsPuStart({g,sup,bn,date}) from Purchase bills:
+   the form opens on that bill, supplier / bill no. / date locked, the new lines get the same bill id g). An item can also be SOLD AS A PACK:
+   pack size sk + pack price pp in the item form (e.g. Cat sip-up: ₹20 each, pack of 5 ₹90); the sale screen then shows Loose / Pack;
+   a pack line is stored as units (q = packs x sk, pr = pack price / sk) + pkq / pkn / pkr so stock, profit and reports stay the same. */
 (function(){
  if(window.__tcShopUi) return;
  var SH=window.__tcShop; if(!SH) return;
@@ -263,6 +268,9 @@
    '<label>'+E(T("ഇത് എങ്ങനെയാണ് വിൽക്കുന്നത്?","How is it sold?"))+'</label><div id="psUn">'+unitChips(x.u||"","tsPsUnit")+'</div>'+
    '<label id="psPL">'+E(T("വിൽപ്പന വില ","Selling price ")+"("+perTxt(x.u||"")+")")+'</label><input id="psP" type="number" inputmode="decimal" value="'+E(psShow(x))+'" oninput="tsPsGh()">'+
    '<div class="tsM" id="psGh"></div>'+
+   '<div class="tsG"><div><label>'+E(T("പാക്കറ്റിൽ എത്ര? (ലൂസ് മാത്രമെങ്കിൽ ഒഴിച്ചിടുക)","Pack of how many? (empty = loose only)"))+'</label><input id="psSk" type="number" inputmode="numeric" value="'+E(+x.sk>1?x.sk:"")+'"></div>'+
+   '<div><label>'+E(T("മുഴുവൻ പാക്കറ്റിന്റെ വില","Price of the whole pack"))+'</label><input id="psPp" type="number" inputmode="decimal" value="'+E(psShowPp(x))+'"></div></div>'+
+   '<div class="tsM">'+E(T("ഉദാ: ഒന്നിന് ₹20, 5 എണ്ണമുള്ള പാക്കറ്റിന് ₹90 - വിൽക്കുമ്പോൾ ലൂസ് / പാക്കറ്റ് തിരഞ്ഞെടുക്കാം","e.g. ₹20 each, a pack of 5 for ₹90 - pick Loose / Pack when selling"))+'</div>'+
    '<label>'+E(T("ഈ ഇനത്തിന്റെ ലാഭ % (വാങ്ങൽ വിലയുടെ മുകളിൽ)","Profit % for this item (on the cost)"))+'</label><input id="psMp" type="number" inputmode="decimal" value="'+E(x.mp===""||x.mp==null?"":x.mp)+'" placeholder="'+E(T("ഷോപ്പിന്റെ സാധാരണ: ","Shop usual: ")+(t==="f"?100:+SH.cfg("mgdef",AQ?50:30))+"%")+'" oninput="tsPsMg()">'+
    '<div>'+[10,20,30,50,60,100].map(function(m){ return '<span class="tsChip" onclick="tsPsMp('+m+')">'+m+'%</span>'; }).join("")+'</div><div class="tsM" id="psMh"></div>'+
    '<details id="psMore" style="margin-top:10px"'+(OPENMORE?' open':'')+'><summary style="font-weight:800;font-size:16px;padding:8px 0">'+E(T("⚙ കൂടുതൽ ഓപ്ഷനുകൾ (അളവ്, GST, കോമ്പോ...)","⚙ More options (unit, GST, combo...)"))+'</summary>'+
@@ -323,6 +331,7 @@
  function gSplit(incl,rate){ rate=+rate||0; if(!(rate>0)) return {base:incl,tax:0}; var b=Math.round(incl*100/(100+rate)*100)/100; return {base:b,tax:Math.round((incl-b)*100)/100}; }
  function gTxt(incl,rate){ var g=gSplit(incl,rate); return money(g.base)+" + "+(+rate)+"% GST "+money(g.tax)+" = "+money(incl); }
  function psShow(x){ var v=x.pr; if(x.gx&&+x.g>0&&v>0) v=gSplit(v,x.g).base; return v||""; }
+ function psShowPp(x){ var v=+x.pp||0; if(!(+x.sk>1)||!(v>0)) return ""; if(x.gx&&+x.g>0) v=gSplit(v,x.g).base; return v; }
  window.tsPsGh=function(){
   var h=$("psGh"); if(!h) return; var g=$("psG")?+$("psG").value||0:0, gx=$("psGx")?+$("psGx").value:0, v=num("psP");
   var l=$("psPL"); 
@@ -335,7 +344,10 @@
   var dup=SH.findName(n); if(dup&&dup.id!==PS.pid){ say(T("ഈ പേരിൽ ഒരു ഇനം ഉണ്ട്","An item with this name exists")); return; }
   var cn=($("psCN").value||"").replace(/\s+/g," ").trim();
   var x={n:n,t:PS.t,c:cn||$("psC").value,pr:num("psP"),pk:Math.max(1,num("psK")||1),u:($("psU").value||"").trim().slice(0,8),nt:$("psNt").checked?1:0,ec:num("psE")>0?num("psE"):""};
-  if($("psG")){ x.g=+$("psG").value||0; x.gx=($("psGx")&&+$("psGx").value===1&&x.g>0)?1:0; if(x.gx&&x.pr>0) x.pr=Math.round(x.pr*(100+x.g))/100; }
+  /* sold as a pack too: pack size sk (2 or more) + price of the whole pack pp (stored with GST, like pr) */
+  var sk=Math.round(num("psSk")), pp=num("psPp");
+  if(sk>1&&pp>0){ x.sk=sk; x.pp=pp; } else if(sk>1||pp>0){ say(T("പാക്കറ്റിൽ എത്രയും പാക്കറ്റിന്റെ വിലയും രണ്ടും നൽകുക (അല്ലെങ്കിൽ രണ്ടും ഒഴിച്ചിടുക)","Give both the pack size and the pack price (or leave both empty)")); return; } else { x.sk=""; x.pp=""; }
+  if($("psG")){ x.g=+$("psG").value||0; x.gx=($("psGx")&&+$("psGx").value===1&&x.g>0)?1:0; if(x.gx&&x.pr>0) x.pr=Math.round(x.pr*(100+x.g))/100; if(x.gx&&x.pp>0) x.pp=Math.round(x.pp*(100+x.g))/100; }
   var mpv=($("psMp").value||"").trim(); x.mp=mpv===""||isNaN(parseFloat(mpv))?"":Math.max(0,parseFloat(mpv));
   var lo=$("psL").value; x.lo=lo===""?"":Math.max(0,parseFloat(lo)||0);
   var cb=PS.cb, pid=PS.pid, np, rc=PS.rc.filter(function(c){ return c.i&&(+c.q||0)>0; });
@@ -583,11 +595,13 @@
    '<div id="saSel"></div></div><div class="tsC" id="saCart"></div><div id="saDay"></div>';
   saCart(); saDay();
  };
+ function packOf(p){ var r=p&&p.raw||{}, k=Math.round(+r.sk||0), v=+r.pp||0; return (!p||p.comp||!(k>1)||!(v>0))?null:{k:k,v:v}; }
  function saSelect(p){
-  U.sale.sel=p.id;
+  U.sale.sel=p.id; U.sale.pkm=false; var pk=packOf(p);
   $("saSel").innerHTML='<div style="margin-top:10px;font-size:20px;font-weight:800">'+E(p.n)+'</div><div class="tsM">'+E(stockTxt(p))+(p.low?' <span class="tsLow">LOW</span>':'')+'</div>'+(p.comp?'<div class="tsM">= '+E(partsTxt(p))+'</div>':'')+
    (p.comp?'':'<div class="tsM" style="margin-top:8px">'+E(T("വിൽക്കുന്നത്:","Sold by:"))+'</div><div id="saUn">'+unitChips(p.u,"tsSaUnit")+'</div>')+
-   '<div class="tsG"><div><label>'+E(T("വില ","Price ")+"("+perTxt(p.u)+")")+'</label><input id="saPr" type="number" inputmode="decimal" value="'+E(p.pr||"")+'" oninput="tsSaCalc(\'p\')"></div>'+
+   (pk?'<div id="saPk" style="margin-top:6px"><span class="tsChip on" onclick="tsSaPk(0)">'+E(T("ലൂസ് ","Loose "))+rt(p.pr)+'</span><span class="tsChip" onclick="tsSaPk(1)">📦 '+E(T(pk.k+" എണ്ണമുള്ള പാക്കറ്റ് ","Pack of "+pk.k+" "))+rt(pk.v)+'</span></div>':'')+
+   '<div class="tsG"><div><label id="saPrL">'+E(T("വില ","Price ")+"("+perTxt(p.u)+")")+'</label><input id="saPr" type="number" inputmode="decimal" value="'+E(p.pr||"")+'" oninput="tsSaCalc(\'p\')"></div>'+
    '<div><label>'+E(T("എണ്ണം","Quantity")+(p.u?" ("+p.u+")":""))+'</label><input id="saQ" type="number" inputmode="decimal" value="1" oninput="tsSaCalc(\'q\')"></div></div>'+
    (SMALL[p.u]?'<div class="tsM" style="margin-top:6px">'+E(T(SMALL[p.u][1]+" കണക്കിൽ:",("In "+SMALL[p.u][0]+":")))+' '+[100,250,500,750].map(function(v){ return '<span class="tsChip" style="padding:4px 9px" onclick="tsSaSmall('+v+')">'+v+' '+SMALL[p.u][0]+'</span>'; }).join("")+' <input id="saSm" type="number" inputmode="numeric" placeholder="'+E(SMALL[p.u][0])+'" style="width:84px;display:inline-block;padding:6px" oninput="tsSaSmall(this.value,1)"></div>':'')+
    '<label>'+E(T("ആകെ തുക","Total"))+'</label><input id="saT" type="number" inputmode="decimal" oninput="tsSaCalc(\'t\')">'+
@@ -595,6 +609,15 @@
    '<button class="tsBtn" onclick="tsSaAdd()">➕ '+E(T("ചേർക്കുക","Add"))+'</button>';
   tsSaCalc("q"); var q=$("saQ"); if(q){ q.focus(); q.select(); }
  }
+ /* loose / whole pack: the pack price goes in the price box and the quantity counts packs */
+ window.tsSaPk=function(on){
+  var s=U.sale, p=s&&s.sel?SH.prod(s.sel):null, pk=packOf(p); if(!pk) return;
+  s.pkm=!!on;
+  var c=document.querySelectorAll("#saPk .tsChip"); if(c.length>1){ c[0].classList.toggle("on",!on); c[1].classList.toggle("on",!!on); }
+  var l=$("saPrL"); if(l) l.textContent=on?T("ഒരു പാക്കറ്റിന്റെ വില ("+pk.k+" എണ്ണം)","Price of one pack ("+pk.k+")"):T("വില ","Price ")+"("+perTxt(p.u)+")";
+  setv("saPr",on?pk.v:(p.pr||"")); setv("saQ",1); window.tsSaCalc("q");
+  var q=$("saQ"); if(q){ q.focus(); q.select(); }
+ };
  /* a kg item is often sold in grams, a litre item in ml: tap 250 g (or type the grams) and the quantity becomes 0.25 kg */
  var SMALL={kg:["g","ഗ്രാം"],L:["ml","മില്ലി"]};
  window.tsSaSmall=function(v,typed){
@@ -641,11 +664,13 @@
    else if(counted()) pr=tt/q;                      /* total typed last: keep it exact (80 stays 80, not 80.01) */
   }
   if(counted()&&Math.abs(q-Math.round(q))>1e-9&&!confirm(T("എണ്ണം "+qty(q)+" ആണ് - പൂർണ്ണസംഖ്യ അല്ല. ഇങ്ങനെ തന്നെ ചേർക്കട്ടേ?","The count is "+qty(q)+" - not a whole number. Add it like this?"))) return;
+  var pk=s.pkm?packOf(p):null, qu=pk?q*pk.k:q;   /* a pack sale takes pack size x packs out of the stock */
   var have=s.cart.filter(function(l){ return l.p===p.id; }).reduce(function(a,l){ return a+l.q; },0);
   var av=avail(p);
-  if(av!=null&&q+have>av+1e-9&&!confirm(p.comp?T("സ്റ്റോക്കിലുള്ളതുകൊണ്ട് "+qty(av)+" എണ്ണം മാത്രമേ ഉണ്ടാക്കാൻ പറ്റൂ. എങ്ങിലും ചേർക്കട്ടേ?","Only "+qty(av)+" can be made from the stock. Add anyway?"):T("സ്റ്റോക്കിൽ "+qty(av)+" മാത്രമേ ഉള്ളൂ. എങ്ങിലും ചേർക്കട്ടേ?","Only "+qty(av)+" in stock. Add anyway?"))) return;
+  if(av!=null&&qu+have>av+1e-9&&!confirm(p.comp?T("സ്റ്റോക്കിലുള്ളതുകൊണ്ട് "+qty(av)+" എണ്ണം മാത്രമേ ഉണ്ടാക്കാൻ പറ്റൂ. എങ്ങിലും ചേർക്കട്ടേ?","Only "+qty(av)+" can be made from the stock. Add anyway?"):T("സ്റ്റോക്കിൽ "+qty(av)+" മാത്രമേ ഉള്ളൂ. എങ്ങിലും ചേർക്കട്ടേ?","Only "+qty(av)+" in stock. Add anyway?"))) return;
   var ln={p:p.id,n:p.n,q:q,pr:pr}; if(rp) ln.rp=rp;
-  s.cart.push(ln);
+  if(pk) ln={p:p.id,n:p.n,q:qu,pr:pr/pk.k,pkq:q,pkn:pk.k,pkr:pr};   /* stored as units; the pack is kept for the bill / lists */
+  s.cart.push(ln); s.pkm=false;
   s.sel=null; $("saSel").innerHTML=""; saCart();
   saTop();
  };
@@ -675,7 +700,7 @@
  function saCart(){
   var s=U.sale, tot=s.cart.reduce(function(a,l){ return a+l.q*l.pr; },0);
   $("saCart").innerHTML=!s.cart.length?'<div class="tsM" style="text-align:center">'+E(T("വിൽക്കുന്ന സാധനം തിരഞ്ഞെടുക്കൂ","Pick the items sold"))+'</div>':
-   s.cart.map(function(l,i){ var p=SH.prod(l.p), u=p&&p.u?" "+p.u:""; return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.q)+E(u)+' × '+rt(l.rp||l.pr)+(p&&p.u?' / '+E(p.u):'')+'</div>'+((gstOn()&&p&&p.g>0)?'<div class="tsM">'+E(gTxt(l.pr,p.g))+'</div>':'')+'</div><div><b>'+money(l.q*l.pr)+'</b> <button class="tsX" onclick="tsSaDel('+i+')">✕</button></div></div>'; }).join("")+
+   s.cart.map(function(l,i){ var p=SH.prod(l.p), u=p&&p.u?" "+p.u:""; return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+(l.pkq?qty(l.pkq)+' '+E(T("പാക്കറ്റ്","pack"))+' ('+l.pkn+') × '+rt(l.pkr):qty(l.q)+E(u)+' × '+rt(l.rp||l.pr)+(p&&p.u?' / '+E(p.u):''))+'</div>'+((gstOn()&&p&&p.g>0)?'<div class="tsM">'+E(gTxt(l.pr,p.g))+'</div>':'')+'</div><div><b>'+money(l.q*l.pr)+'</b> <button class="tsX" onclick="tsSaDel('+i+')">✕</button></div></div>'; }).join("")+
    '<div class="tsRow" id="saTotRow"><span>'+E(T("ആകെ","Total"))+'</span><span class="tsTot">'+money(tot)+'</span></div>'+
    saGstRow(s)+
    payHtml("sa")+
@@ -710,6 +735,7 @@
    var p=SH.prod(l.p), rec={p:l.p,q:l.q,pr:l.pr,pm:s.pm,g:g};
    if(pr0.sp){ rec.sp=pr0.sp; rec.bt=pr0.bt; }
    if(l.rp) rec.rp=l.rp;
+   if(l.pkq){ rec.pkq=l.pkq; rec.pkn=l.pkn; rec.pkr=l.pkr; }
    if(s.no) rec.no=s.no;
    if(s.cn) rec.cn=s.cn;
    if(s.cm) rec.cm=s.cm;
@@ -718,7 +744,7 @@
    else if(SH.isStaff()){ var si=SH.staffInfo(); rec.sid=si.sid; rec.sn=si.name; }   /* the server stamps the same; this shows it at once on the staff phone */
    if(p&&p.g>0&&SH.cfg("gst","0")==="1") rec.gr=p.g;
    if(p&&p.comp) rec.rc=p.rc.map(function(c){ return {i:c.i,q:+c.q||0}; });
-   SH.add("s",rec,d); tot+=l.q*l.pr; if(p&&!(p.pr>0)) SH.saveProduct({i:p.id,pr:l.rp||l.pr});
+   SH.add("s",rec,d); tot+=l.q*l.pr; if(p&&!(p.pr>0)&&!l.pkq) SH.saveProduct({i:p.id,pr:l.rp||l.pr});
   });
   U.sale={cart:[],pm:"C",sel:null}; payInit("sa",{cuId:"saCu"});
   say(T("സേവ് ചെയ്തു · ","Saved · ")+money(tot)+(s.cu?" · "+s.cu:"")+(d!==H.today()?" · "+dmy(d):""));
@@ -734,7 +760,7 @@
   order=order.slice().reverse().slice(0,12);
   box.innerHTML=!order.length?"":'<div class="tsC"><b>'+E(t===H.today()?T("ഇന്നത്തെ വിൽപ്പന","Today's sales"):dmy(t)+" "+T("വിൽപ്പന","sales"))+' ('+money(R.sales)+')</b><div class="tsM">'+E(T("തിരുത്താൻ ഒരു വരിയിൽ അമർത്തുക","Tap a line to edit"))+'</div>'+
    order.map(function(g){ var x=g.ls[0].r.x;
-    return '<div class="tsRow" onclick="tsEntry(\''+enc(g.k)+'\')"><div>'+g.ls.map(function(l){ var y=l.r.x, u=l.p&&l.p.u?" "+l.p.u:""; return '<div>'+E(l.p?l.p.n:"?")+' <span class="tsM">'+qty(y.q)+E(u)+' × '+rt(y.rp||y.pr)+'</span></div>'; }).join("")+
+    return '<div class="tsRow" onclick="tsEntry(\''+enc(g.k)+'\')"><div>'+g.ls.map(function(l){ var y=l.r.x, u=l.p&&l.p.u?" "+l.p.u:""; return '<div>'+E(l.p?l.p.n:"?")+' <span class="tsM">'+(y.pkq?qty(y.pkq)+' '+E(T("പാക്കറ്റ്","pack"))+' ('+y.pkn+') × '+rt(y.pkr):qty(y.q)+E(u)+' × '+rt(y.rp||y.pr))+'</span></div>'; }).join("")+
      ((x.pm&&x.pm!=="C")||x.sp?'<div class="tsM">'+E(pmTxt(x))+'</div>':'')+(x.cn||x.cm?'<div class="tsM">👤 '+E(x.cn||"")+(x.cn&&x.cm?" · ":"")+E(x.cm||"")+'</div>':'')+sellerTxt(x)+(x.no?'<div class="tsM">📝 '+E(x.no)+'</div>':'')+'</div><div style="white-space:nowrap"><b>'+money(g.tot)+'</b> ✏ '+((typeof window.tsBillSheet==="function"&&!g.ls[0].r.x.dk)?'<button class="tsX" style="width:auto;padding:0 8px" onclick="event.stopPropagation();tsBillSheet(\''+enc(g.k)+'\')">🧾</button> ':'')+'<button class="tsX" onclick="event.stopPropagation();tsCancelBill(\''+enc(g.k)+'\')">✕</button></div></div>'; }).join("")+'</div>';
  }
  /* tap an entry in a list: the Day book's edit sheet (tc-shopday.js) - quantity, price, total, payment, date, note - or cancel */
@@ -752,29 +778,35 @@
 
  /* ---------- PURCHASE ---------- */
  TITLE.purchase=function(){ return "📥 "+T("വാങ്ങൽ","Purchase"); };
- function newPur(){ return {sup:"",bn:"",tr:"",ds:"",date:H.today(),lines:[],sel:null,stage:1}; }
+ function newPur(){ return {sup:"",bn:"",tr:"",ds:"",date:H.today(),lines:[],sel:null,stage:1,ed:null,g:""}; }
+ /* open the Purchase form on an existing bill (Purchase bills > "Add more items"): o = {g, sup, bn, date} */
+ window.tsPuStart=function(o){ var s=newPur(); o=o||{}; s.g=String(o.g||""); s.sup=o.sup||""; s.bn=o.bn||""; if(/^\d{4}-\d{2}-\d{2}$/.test(o.date||"")) s.date=o.date; U.pur=s; go("purchase"); };
  SC.purchase=function(){
-  var s=U.pur=U.pur&&U.pur.lines.length?U.pur:newPur(); s.sel=null;
+  var s=U.pur=U.pur&&(U.pur.lines.length||U.pur.g)?U.pur:newPur(); s.sel=null; s.ed=null;
   if(s.stage===2){ puStage2(); return; }
   var sups=SH.suppliers();
   $("tsBody").innerHTML=
-   '<div class="tsC"><label style="margin-top:0">'+E(T("വാങ്ങിയ കട (സപ്ലൈയർ)","Supplier"))+'</label><input id="puS" list="puSL" value="'+E(s.sup)+'" onchange="tsPuHead()"><datalist id="puSL">'+sups.map(function(x){ return '<option value="'+E(x)+'">'; }).join("")+'</datalist>'+
-   '<div class="tsG"><div><label>'+E(T("ബിൽ നമ്പർ","Bill no."))+'</label><input id="puB" value="'+E(s.bn)+'" onchange="tsPuHead()"></div><div>'+dateRow("puD",s.date)+'</div></div></div>'+
-   '<div class="tsC">'+picker("pu",{noRc:true,pick:puSelect,ph:EX(["വാങ്ങിയ സാധനം / മീൻ...","Item / fish bought..."],["വാങ്ങിയ സ്പെയർ പാർട്ട് / സാധനം...","Spare part / item bought..."],["വാങ്ങിയ സാധനം...","Item bought..."])})+'<div id="puSel"></div></div>'+
+   (s.g?'<div class="tsC" style="border:2px solid #8a4b00;padding:8px 12px"><b>➕ '+E(T("സേവ് ചെയ്ത ബില്ലിലേക്ക് കൂടുതൽ സാധനങ്ങൾ","More items for a saved bill"))+'</b><div class="tsM">'+E(T("ഇവിടെ ചേർക്കുന്നവ അതേ ബില്ലിൽ ചേരും. കട / ബിൽ നമ്പർ / തീയതി മാറ്റാൻ ബില്ലിലെ 'തീയതി / കട / ബിൽ നമ്പർ മാറ്റുക' ഉപയോഗിക്കുക.","What you add here joins the same bill. To change supplier / bill no. / date use 'Edit date / supplier / bill no.' on the bill."))+'</div></div>':'')+
+   '<div class="tsC"><label style="margin-top:0">'+E(T("വാങ്ങിയ കട (സപ്ലൈയർ)","Supplier"))+'</label><input id="puS" list="puSL" value="'+E(s.sup)+'" onchange="tsPuHead()"'+(s.g?' readonly':'')+'><datalist id="puSL">'+sups.map(function(x){ return '<option value="'+E(x)+'">'; }).join("")+'</datalist>'+
+   '<div class="tsG"><div><label>'+E(T("ബിൽ നമ്പർ","Bill no."))+'</label><input id="puB" value="'+E(s.bn)+'" onchange="tsPuHead()"'+(s.g?' readonly':'')+'></div><div>'+dateRow("puD",s.date)+'</div></div></div>'+
+   '<div class="tsC">'+picker("pu",{noRc:true,pick:puPick,ph:EX(["വാങ്ങിയ സാധനം / മീൻ...","Item / fish bought..."],["വാങ്ങിയ സ്പെയർ പാർട്ട് / സാധനം...","Spare part / item bought..."],["വാങ്ങിയ സാധനം...","Item bought..."])})+'<div id="puSel"></div></div>'+
    '<div class="tsC" id="puLines"></div>';
   puLines();
+  if(s.g){ var dd=$("puD"); if(dd) dd.disabled=true; }
  };
  window.tsPuGxSet=function(v){ v=v==="1"?"1":"0"; try{ if(SH.cfg("pugx","0")!==v) SH.setCfg("pugx",v); }catch(e){} };
  window.tsPuHead=function(){ var s=U.pur; s.sup=($("puS").value||"").trim(); s.bn=($("puB").value||"").trim(); var d=$("puD"); if(d) s.date=d.value; var t=$("puT"); if(t) s.tr=t.value; var dz=$("puDs"); if(dz) s.ds=dz.value; };
+ function puPick(p){ U.pur.ed=null; puSelect(p); }
  function puSelect(p){
-  tsPuHead(); U.pur.sel=p.id;
+  tsPuHead(); U.pur.sel=p.id; var ed=U.pur.ed!=null&&U.pur.lines[U.pur.ed];
   $("puSel").innerHTML='<div style="margin-top:10px;font-size:20px;font-weight:800">'+E(p.n)+'</div><div class="tsM">'+E(stockTxt(p))+'</div>'+
    '<div class="tsG"><div><label>'+E(T("എണ്ണം (പാക്ക്)","Count (packs)"))+'</label><input id="puQ" type="number" inputmode="decimal" oninput="tsPuCalc()"></div>'+
    '<div><label>'+E(T("ഒരു പാക്കിൽ എത്ര","Units per pack"))+'</label><input id="puK" type="number" inputmode="numeric" value="'+E(p.pk||1)+'" oninput="tsPuCalc()"></div></div>'+
    '<label id="puRL">'+E(T("ഒന്നിന്റെ വില","Price each"))+'</label><input id="puR" type="number" inputmode="decimal" oninput="tsPuCalc()">'+
    ((gstOn()&&p.g>0)?'<select id="puGx" onchange="tsPuGxSet(this.value);tsPuCalc()" style="margin-top:6px"><option value="0"'+(SH.cfg("pugx","0")==="1"?"":" selected")+'>'+E(T("ഈ വിലയിൽ GST ഉൾപ്പെടെ","This price includes GST"))+'</option><option value="1"'+(SH.cfg("pugx","0")==="1"?" selected":"")+'>'+E(T("ഈ വിലയിൽ GST ഇല്ല (കൂട്ടണം) ","This price is without GST (add "+p.g+"%)"))+'</option></select>':'')+
    '<div class="tsM" id="puInfo" style="margin-top:6px"></div>'+
-   '<button class="tsBtn" onclick="tsPuAdd()">➕ '+E(T("ചേർക്കുക","Add"))+'</button>';
+   (ed?'<button class="tsBtn" onclick="tsPuAdd()">✔ '+E(T("മാറ്റുക (ഈ വരി)","Update this line"))+'</button><button class="tsBtn g" onclick="tsPuEdCancel()">'+E(T("റദ്ദാക്കുക","Cancel"))+'</button>':
+    '<button class="tsBtn" onclick="tsPuAdd()">➕ '+E(T("ചേർക്കുക","Add"))+'</button>');
   tsPuCalc(); var q=$("puQ"); if(q) q.focus();
  };
  window.tsPuCalc=function(){
@@ -788,23 +820,35 @@
   var q=num("puQ"), k=Math.max(1,num("puK")||1), r=num("puR");
   if(!(q>0)){ say(T("എണ്ണം നൽകുക","Enter the count")); return; }
   if(!(r>0)){ say(T("വില നൽകുക","Enter the price")); return; }
-  var gxs=$("puGx")&&+$("puGx").value===1&&p.g>0;
-  if(gxs){ var rb=r; r=Math.round(r*(100+p.g))/100; s.lines.push({p:p.id,n:p.n,units:q*k,perUnit:r/k,total:q*r,pk:k,gx:1,rb:rb/k,gp:p.g}); }
-  else s.lines.push({p:p.id,n:p.n,units:q*k,perUnit:r/k,total:q*r,pk:k});
-  s.sel=null; $("puSel").innerHTML=""; puLines();
+  var gxs=$("puGx")&&+$("puGx").value===1&&p.g>0, nl;
+  if(gxs){ var rb=r; r=Math.round(r*(100+p.g))/100; nl={p:p.id,n:p.n,units:q*k,perUnit:r/k,total:q*r,pk:k,gx:1,rb:rb/k,gp:p.g}; }
+  else nl={p:p.id,n:p.n,units:q*k,perUnit:r/k,total:q*r,pk:k};
+  var old=s.ed!=null?s.lines[s.ed]:null;
+  if(old){ if(old.price) nl.price=old.price; if(old.pprice) nl.pprice=old.pprice; s.lines[s.ed]=nl; } else s.lines.push(nl);
+  s.ed=null; s.sel=null; $("puSel").innerHTML=""; puLines();
   var i=$("pk_pu_i"); if(i) i.focus();
  };
  function puLines(){
   var s=U.pur, tot=s.lines.reduce(function(a,l){ return a+l.total; },0);
   $("puLines").innerHTML=!s.lines.length?'<div class="tsM" style="text-align:center">'+E(T("വാങ്ങിയ സാധനങ്ങൾ ഒന്ന് ഒന്നായി ചേർക്കുക","Add the items bought one by one"))+'</div>':
-   s.lines.map(function(l,i){ return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.units)+' × '+(l.gx?l.rb.toFixed(2)+' + '+l.gp+'% GST = '+l.perUnit.toFixed(2):l.perUnit.toFixed(2))+'</div></div><div><b>'+money(l.total)+'</b> <button class="tsX" onclick="tsPuDel('+i+')">✕</button></div></div>'; }).join("")+
+   s.lines.map(function(l,i){ return '<div class="tsRow"><div>'+E(l.n)+'<div class="tsM">'+qty(l.units)+' × '+(l.gx?l.rb.toFixed(2)+' + '+l.gp+'% GST = '+l.perUnit.toFixed(2):l.perUnit.toFixed(2))+'</div></div><div style="white-space:nowrap"><b>'+money(l.total)+'</b> <button class="tsX" style="width:auto;padding:0 8px" onclick="tsPuEdit('+i+')">✏</button> <button class="tsX" onclick="tsPuDel('+i+')">✕</button></div></div>'; }).join("")+
    '<div class="tsRow"><span>'+E(T("സാധനങ്ങൾ","Items"))+'</span><b>'+money(tot)+'</b></div>'+
    '<label>'+E(T("കൊണ്ടുവരാനുള്ള ചെലവ് (ട്രാൻസ്പോർട്ട്) - ബില്ലിൽ ഒരു തവണ മാത്രം","Transport for the whole bill (once)"))+'</label><input id="puT" type="number" inputmode="decimal" value="'+E(s.tr)+'" onchange="tsPuHead()">'+
    /* supplier's discount (owner 2026-11-28: billed 3010, took 2950): taken off the bill and shared over the items by value, like the transport */
    '<label>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട് (₹) - ബില്ലിൽ നിന്ന് കുറച്ചത്, ഓപ്ഷണൽ","Discount from the supplier (₹) - taken off the bill, optional"))+'</label><input id="puDs" type="number" inputmode="decimal" value="'+E(s.ds||"")+'" onchange="tsPuHead()">'+
    '<button class="tsBtn" onclick="tsPuNext()">'+E(T("അടുത്തത് → വില ഉറപ്പിക്കുക","Next → selling prices"))+'</button>';
  }
- window.tsPuDel=function(i){ tsPuHead(); U.pur.lines.splice(i,1); puLines(); };
+ window.tsPuDel=function(i){ tsPuHead(); var s=U.pur; if(s.ed!=null){ s.ed=null; s.sel=null; var ps=$("puSel"); if(ps) ps.innerHTML=""; } s.lines.splice(i,1); puLines(); };
+ /* ✏ on a typed line: open it again with its count / pack / price, "Update this line" puts it back in the same place */
+ window.tsPuEdit=function(i){
+  tsPuHead(); var s=U.pur, l=s.lines[i], p=l&&SH.prod(l.p); if(!p) return;
+  s.ed=i; puSelect(p);
+  var k=Math.max(1,+l.pk||1); setv("puK",k); setv("puQ",Math.round(l.units/k*1000)/1000);
+  if(l.gx&&$("puGx")){ $("puGx").value="1"; setv("puR",Math.round(l.rb*k*100)/100); } else { if($("puGx")) $("puGx").value="0"; setv("puR",Math.round(l.perUnit*k*100)/100); }
+  tsPuCalc();
+  try{ $("puSel").scrollIntoView({behavior:"smooth",block:"center"}); }catch(e){}
+ };
+ window.tsPuEdCancel=function(){ var s=U.pur; s.ed=null; s.sel=null; var ps=$("puSel"); if(ps) ps.innerHTML=""; };
  /* transport shared over the lines by value; landing cost per unit */
  function puLand(){
   var s=U.pur, tot=s.lines.reduce(function(a,l){ return a+l.total; },0), tr=Math.max(0,parseFloat(s.tr)||0), ds=Math.min(tot+tr,Math.max(0,parseFloat(s.ds)||0));
@@ -823,11 +867,12 @@
     var p=SH.prod(l.p), mg=p?p.mg:50, sug=Math.round(l.land*(1+mg/100)), cur=p&&p.pr>0?p.pr:sug;
     l.price=l.price||cur;
     return '<div class="tsC"><b>'+E(l.n)+'</b><div class="tsM">'+qty(l.units)+' · '+E(T("ചെലവ് ","cost "))+l.land.toFixed(2)+' · '+E(T("നിർദേശിച്ചത് ","suggested "))+money(sug)+' ('+mg+'%)</div>'+
-     '<label>'+E(T("വിൽപ്പന വില","Selling price"))+'</label><input id="puP'+i+'" type="number" inputmode="decimal" value="'+E(l.price)+'" oninput="tsPuMg('+i+')"><div class="tsM" id="puM'+i+'"></div></div>';
+     '<label>'+E(T("വിൽപ്പന വില","Selling price"))+'</label><input id="puP'+i+'" type="number" inputmode="decimal" value="'+E(l.price)+'" oninput="tsPuMg('+i+')"><div class="tsM" id="puM'+i+'"></div>'+
+     (packOf(p)?'<label>'+E(T(packOf(p).k+" എണ്ണമുള്ള പാക്കറ്റിന്റെ വില",'Price of the pack of '+packOf(p).k))+'</label><input id="puPP'+i+'" type="number" inputmode="decimal" value="'+E(l.pprice||packOf(p).v)+'" oninput="tsPuPp('+i+')"><div class="tsM" id="puPM'+i+'"></div>':'')+'</div>';
    }).join("")+
    (SH.ledger?'<div class="tsC"><div class="tsRow"><span>'+E(T("ബില്ലിന്റെ ആകെ തുക","Bill total"))+'</span><b>'+money(puBill())+'</b></div><label>'+E(T("ഇപ്പോൾ കൊടുത്തത് (മുഴുവനും കൊടുത്തെങ്കിൽ ഒഴിച്ചിടുക; ബാക്കി കടമായി കണക്കാക്കും)","Paid now (leave empty if paid in full; the rest is kept as due)"))+'</label><input id="puPaid" type="number" inputmode="decimal" placeholder="'+E(Math.round(puBill()))+'" value="'+E(s.paid==null?"":s.paid)+'" onchange="U_puPaid(this.value)"></div>':'')+
    '<button class="tsBtn" onclick="tsPuSave()">✔ '+E(T("സേവ് ചെയ്യുക","Save purchase"))+'</button><button class="tsBtn g" onclick="tsPuBack()">← '+E(T("പിന്നോട്ട്","Back"))+'</button>';
-  s.lines.forEach(function(l,i){ tsPuMg(i); });
+  s.lines.forEach(function(l,i){ tsPuMg(i); if($("puPP"+i)) tsPuPp(i); });
  }
  function puBill(){ return U.pur.lines.reduce(function(a,l){ return a+l.total+(l.tr||0)-(l.ds||0); },0); }
  window.U_puPaid=function(v){ U.pur.paid=v===""?null:Math.max(0,parseFloat(v)||0); };
@@ -835,9 +880,13 @@
   var l=U.pur.lines[i], pr=num("puP"+i), e=$("puM"+i); l.price=pr;
   if(e) e.textContent=l.land>0&&pr>0?T("ലാഭം ഒന്നിന് ","Profit each ")+money(pr-l.land)+" ("+Math.round((pr-l.land)/l.land*100)+"%)":"";
  };
+ window.tsPuPp=function(i){
+  var l=U.pur.lines[i], p=SH.prod(l.p), pk=packOf(p), v=num("puPP"+i), e=$("puPM"+i); l.pprice=v; if(!pk) return;
+  if(e) e.textContent=l.land>0&&v>0?T("പാക്കറ്റിൽ ലാഭം ","Profit on the pack ")+money(v-l.land*pk.k)+" ("+Math.round((v-l.land*pk.k)/(l.land*pk.k)*100)+"%)":"";
+ };
  window.tsPuBack=function(){ U.pur.stage=1; render(); };
  window.tsPuSave=function(){
-  var s=U.pur, g=H.uid(), d=s.date||H.today();
+  var s=U.pur, g=s.g||H.uid(), d=s.date||H.today();
   var pe=$("puPaid"); if(pe) U_puPaid(pe.value);
   var bill=puBill(), unpaid=s.paid==null?0:Math.max(0,bill-s.paid);
   if(unpaid<0.5) unpaid=0;
@@ -853,7 +902,7 @@
    if(unpaid>0&&bill>0) br.cr=Math.round((l.total+(l.tr||0)-(l.ds||0))*unpaid/bill*100)/100;
    SH.add("b",br,d);
    var p=SH.prod(l.p), ch={};
-   if(p){ if(l.price>0&&Math.abs(l.price-p.pr)>0.001) ch.pr=l.price; if(l.pk>1&&l.pk!==p.pk) ch.pk=l.pk; if(Object.keys(ch).length){ ch.i=p.id; SH.saveProduct(ch); } }
+   if(p){ if(l.price>0&&Math.abs(l.price-p.pr)>0.001) ch.pr=l.price; if(l.pk>1&&l.pk!==p.pk) ch.pk=l.pk; if(l.pprice>0&&packOf(p)&&Math.abs(l.pprice-packOf(p).v)>0.001) ch.pp=l.pprice; if(Object.keys(ch).length){ ch.i=p.id; SH.saveProduct(ch); } }
   });
   var n=s.lines.length; U.pur=null;
   say(T("സേവ് ചെയ്തു · ","Saved · ")+n+" "+T("ഇനങ്ങൾ","items"));
