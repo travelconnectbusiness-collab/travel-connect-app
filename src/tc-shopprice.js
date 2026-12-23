@@ -54,7 +54,7 @@
   Object.keys(groups).forEach(function(c){ if(order.indexOf(c)<0) order.push(c); });
   return { order:order, groups:groups, noPrice:noPrice, count:order.reduce(function(a,c){ return a+groups[c].length; },0) };
  }
- function priceTxt(p){ return H.money(+p.pr)+(p.u?" / "+p.u:""); }
+ function priceTxt(p){ return H.money(+p.pr)+(p.u?" / "+p.u:"")+(p.raw&&+p.raw.sk>1&&+p.raw.pp>0?" · "+T("പാക്കറ്റ് ("+p.raw.sk+") ","pack of "+p.raw.sk+" ")+H.money(+p.raw.pp):""); }
  function nameTxt(p){ return p.n+(PL.other&&p.al&&p.al!==p.n?" ("+p.al+")":""); }
 
  /* ---------- screen ---------- */
@@ -103,7 +103,8 @@
    out+='<div style="page-break-inside:avoid"><div style="background:#e6f1f6;color:#0b3d52;font-weight:800;font-size:17px;padding:6px 8px;margin-top:10px;page-break-after:avoid">'+E(SH.catName(c,ml()))+'</div>'+
     '<table style="width:100%;border-collapse:collapse">'+R.groups[c].map(function(p){
      return '<tr style="page-break-inside:avoid"><td style="'+th+'">'+E(p.n)+(PL.other&&p.al&&p.al!==p.n?' <span style="color:#666;font-size:14px">('+E(p.al)+')</span>':'')+'</td>'+
-      '<td style="'+th+';text-align:right;white-space:nowrap"><b>'+E(H.money(+p.pr))+'</b>'+(p.u?' <span style="color:#555;font-size:14px">/ '+E(p.u)+'</span>':'')+'</td></tr>';
+      '<td style="'+th+';text-align:right;white-space:nowrap"><b>'+E(H.money(+p.pr))+'</b>'+(p.u?' <span style="color:#555;font-size:14px">/ '+E(p.u)+'</span>':'')+
+      (p.raw&&+p.raw.sk>1&&+p.raw.pp>0?'<div style="font-size:14px;color:#333">'+E(T(p.raw.sk+" എണ്ണം പാക്കറ്റ് ","Pack of "+p.raw.sk+" "))+'<b>'+E(H.money(+p.raw.pp))+'</b></div>':'')+'</td></tr>';
     }).join("")+'</table></div>';
   });
   out+='<p style="text-align:center;color:#777;font-size:12px;margin-top:14px">'+E(T("വിലകളിൽ മാറ്റം വരാം","Prices may change without notice"))+'</p>';
