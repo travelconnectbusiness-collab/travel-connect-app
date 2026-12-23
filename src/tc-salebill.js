@@ -34,6 +34,7 @@
   recs.forEach(function(r){
    var x=r.x, p=SH.prod(x.p), q=+x.q||0, incl=+x.pr||0, tot=q*incl, gr=+x.gr>0?+x.gr:0, tax=gr?tot*gr/(100+gr):0, rate=gr?incl*100/(100+gr):incl;
    var row=[p?p.n:"Item",q,(p&&p.u)||"",r2(rate),""];
+   if(+x.pkq>0&&+x.pkn>1){ row=[(p?p.n:"Item")+" ("+x.pkn+")",+x.pkq,"pack",r2(rate*x.pkn),""]; }   /* sold as a whole pack (tc-shopui.js 2026-12-23): 1 pack x ₹90, not 5 x ₹18 */
    L.push(row); sub+=r2(q*row[3]); gst+=tax; total+=tot; if(gr) rates[gr]=1;
    var pp=SH.pay(x,tot); Object.keys(pp).forEach(function(m){ parts[m]=(parts[m]||0)+pp[m]; });
   });
