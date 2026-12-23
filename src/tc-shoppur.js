@@ -14,7 +14,13 @@
    Nothing in tc-shop.js is edited; tc-shopui.js only exports pur() (the purchase being typed).
    2026-11-28 (owner: "the supplier billed 3010 and took 2950 - there is no place for his discount"): a purchase line may carry ds = its share of the supplier's discount
    (line amount = q x rate + transport share - discount share; SH.bAmt). The Purchase form and "Edit transport / rate / quantity" have a discount box; the bill sheet
-   shows the discount on its own line. */
+   shows the discount on its own line.
+   2026-12-23 (owner, buying at two shops of one owner and bringing many bills home in one vehicle):
+   3) "➕ Add more items" on a bill: the Purchase form opens on that bill (tsPuStart in tc-shopui.js) - the new items join the same bill id;
+      after saving, the bill opens again.
+   4) "🚚 One vehicle, several bills" on the list: pick a day, tick its bills, type the vehicle charge once -> it is shared over the ticked bills
+      by their item value (or equally, a switch), and inside each bill over its items by value, added to their transport (x.tr; x.vs keeps the
+      shared-vehicle part). The supplier's due (x.cr) does not change - the vehicle is not paid to the supplier. */
 (function(){
  var SH=window.__tcShop, UI=window.__tcShopUi;
  if(!SH||!UI||!UI.pur||window.__tcShopPur) return;
@@ -53,7 +59,8 @@
    '<div class="tsC"><input id="pbQ" placeholder="'+E(T("തിരയുക: കടയുടെ പേര് / ബിൽ നമ്പർ / സാധനം","Search: supplier / bill no. / item"))+'" value="'+E(V.q)+'" oninput="tsPbQ(this.value)">'+
    '<div style="margin-top:6px"><span class="tsChip'+(V.unpaid?" on":"")+'" onclick="tsPbUnpaid()">⏳ '+E(T("ബാക്കി ഉള്ളവ മാത്രം","Unpaid only"))+'</span></div>'+
    '<div class="tsM" id="pbSum" style="margin-top:6px"></div></div><div class="tsC" id="pbList"></div>'+
-   '<button class="tsBtn" onclick="tsOpen(\'purchase\')">📥 '+E(T("പുതിയ വാങ്ങൽ ചേർക്കുക","Add a new purchase"))+'</button>';
+   '<button class="tsBtn" onclick="tsOpen(\'purchase\')">📥 '+E(T("പുതിയ വാങ്ങൽ ചേർക്കുക","Add a new purchase"))+'</button>'+
+   '<button class="tsBtn g" onclick="tsPbVeh()">🚚 '+E(T("ഒരു വണ്ടി, പല ബില്ലുകൾ - വണ്ടി ചാർജ് വീതിക്കുക","One vehicle, several bills - share the vehicle charge"))+'</button>';
   draw();
  },function(){ return "🧾 "+T("വാങ്ങിയ ബില്ലുകൾ","Purchase bills"); });
  function draw(){
@@ -90,11 +97,13 @@
   UI.sheet('<h3 style="margin:0">'+E(b.su||"—")+'</h3><div class="tsM">'+E(dmy(b.d))+(b.bn?" · "+E(T("ബിൽ ","Bill "))+E(b.bn):"")+'</div>'+
    '<div style="margin-top:8px">'+lines+'</div>'+
    (b.ds>0.004?'<div class="tsRow"><span>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട്","Discount from the supplier"))+'</span><b style="color:#177044">− '+money(b.ds)+'</b></div>':'')+
+   (vsOf(b)>0.004?'<div class="tsM">🚚 '+E(T("ഇതിൽ പല ബില്ലുകൾക്കുള്ള വണ്ടിയുടെ പങ്ക് ","Of the transport, share of a vehicle for several bills "))+money(vsOf(b))+'</div>':'')+
    '<div class="tsRow"><span><b>'+E(T("ബില്ലിന്റെ ആകെ തുക","Bill total"))+'</b></span><b style="font-size:20px">'+money(b.total)+'</b></div>'+
    (b.atBill>0.5?'<div class="tsRow"><div>'+E(T("ബിൽ ദിവസം കൊടുത്തത്","Paid with the bill"))+'<div class="tsM">'+E(dmy(b.d))+'</div></div><b style="color:#177044">'+money(b.atBill)+'</b></div>':"")+pays+
    '<div class="tsRow"><span><b>'+E(b.due>0.5?T("ബാക്കി കൊടുക്കാനുള്ളത്","Balance to pay"):T("ബാക്കി ഇല്ല - മുഴുവനും കൊടുത്തു","Nothing due - fully paid"))+'</b></span><b style="font-size:20px;color:'+(b.due>0.5?'#a12d2d':'#177044')+'">'+money(b.due)+'</b></div>'+
    (b.due>0.5?'<button class="tsBtn" style="background:#1a8f4a" onclick="tsPbPay(\''+enc(key)+'\')">💸 '+E(T("പണം കൊടുത്തു (ചേർക്കുക)","Add a payment"))+'</button>':"")+
    '<button class="tsBtn g" onclick="tsPbChg(\''+enc(key)+'\')">✏ '+E(T("പണം കൊടുത്തത് മാറ്റുക (തുക / തീയതി)","Change payment (amount / date)"))+'</button>'+
+   '<button class="tsBtn" style="background:#8a4b00" onclick="tsPbMore(\''+enc(key)+'\')">➕ '+E(T("ഈ ബില്ലിൽ കൂടുതൽ സാധനങ്ങൾ ചേർക്കുക","Add more items to this bill"))+'</button>'+
    '<button class="tsBtn g" onclick="tsPbItems(\''+enc(key)+'\')">✏ '+E(T("ട്രാൻസ്പോർട്ട് / ഡിസ്കൗണ്ട് / വില / എണ്ണം മാറ്റുക","Edit transport / discount / rate / quantity"))+'</button>'+
    '<button class="tsBtn g" onclick="tsPbEdit(\''+enc(key)+'\')">✏ '+E(T("തീയതി / കട / ബിൽ നമ്പർ മാറ്റുക","Edit date / supplier / bill no."))+'</button>'+
    '<button class="tsBtn g" style="color:#a12d2d" onclick="tsPbDel(\''+enc(key)+'\')">🗑 '+E(T("ഈ ബിൽ ഒഴിവാക്കുക","Delete this bill"))+'</button>'+
@@ -244,6 +253,82 @@
   if(!b.hasG) pays.forEach(function(r){ SH.cancel(r.id); SH.add("o",Object.assign({},r.x,{bg:g}),r.d); });
   say(T("സേവ് ചെയ്തു · ആകെ ","Saved · total ")+money(T1)); again(g);
  };
+ /* ---------- 3) more items for a saved bill ---------- */
+ function vsOf(b){ var v=0; b.recs.forEach(function(r){ v+=+r.x.vs||0; }); return r2(v); }
+ window.tsPbMore=function(k){
+  var key=decodeURIComponent(k), b=find(key); if(!b) return;
+  if(typeof window.tsPuStart!=="function") return;
+  var g=b.hasG?b.key:remake(b);   /* an old bill without an id gets one first */
+  if(!b.hasG){ b.pays.forEach(function(r){ SH.cancel(r.id); SH.add("o",Object.assign({},r.x,{bg:g}),r.d); }); }
+  UI.closeSheet();
+  window.tsPuStart({g:g,sup:b.su,bn:b.bn,date:b.d});
+ };
+ /* ---------- 4) one vehicle, several bills ---------- */
+ var VH={d:"",amt:"",eq:false,off:{}};
+ function dayBills(d){ return bills().filter(function(b){ return b.d===d; }).sort(function(a,c){ return a.ts<c.ts?-1:1; }); }
+ function itemsVal(b){ var v=0; b.recs.forEach(function(r){ v+=(+r.x.q||0)*(+r.x.rt||0); }); return v; }
+ /* the shares of amount a over the ticked bills: by their item value, or equal; rounded to paise, the last one takes what is left */
+ function shares(L,a){
+  var tot=0; L.forEach(function(b){ tot+=itemsVal(b); });
+  var sh=L.map(function(b){ return VH.eq||!(tot>0)?r2(a/L.length):r2(a*itemsVal(b)/tot); }), g=r2(sh.reduce(function(x,v){ return x+v; },0));
+  if(sh.length&&Math.abs(g-r2(a))>0.004) sh[sh.length-1]=r2(sh[sh.length-1]+r2(a)-g);
+  return sh;
+ }
+ window.tsPbVeh=function(){
+  if(!VH.d){ var A=bills().sort(function(a,c){ return a.d<c.d?1:-1; }); VH.d=A.length?A[0].d:H.today(); }
+  UI.sheet('<h3 style="margin:0">🚚 '+E(T("ഒരു വണ്ടി, പല ബില്ലുകൾ","One vehicle, several bills"))+'</h3>'+
+   '<div class="tsM">'+E(T("ഒരു ദിവസം പല കടകളിൽ നിന്ന് വാങ്ങിയ സാധനങ്ങൾ ഒരു വണ്ടിയിൽ കൊണ്ടുവന്നാൽ: ബില്ലുകൾ ടിക്ക് ചെയ്ത് വണ്ടി ചാർജ് ഒരിക്കൽ നൽകുക. ബില്ലിന്റെ തുകയുടെ അനുപാതത്തിൽ വീതിച്ച് ഓരോ സാധനത്തിന്റെയും ചെലവിൽ ചേർക്കും.","Goods from several shops in one vehicle: tick the bills and type the vehicle charge once. It is shared by bill value and added to the cost of each item."))+'</div>'+
+   '<label>'+E(T("ബില്ലുകളുടെ ദിവസം","Day of the bills"))+'</label><input id="pvD" type="date" value="'+E(VH.d)+'" max="'+H.today()+'" onchange="tsPbVehDay(this.value)">'+
+   '<div id="pvList"></div>'+
+   '<label>'+E(T("വണ്ടി ചാർജ് (ആകെ)","Vehicle charge (total)"))+'</label><input id="pvA" type="number" inputmode="decimal" value="'+E(VH.amt)+'" style="font-size:24px" oninput="tsPbVehIn()">'+
+   '<div style="margin-top:6px"><span class="tsChip'+(VH.eq?"":" on")+'" onclick="tsPbVehEq(0)">'+E(T("ബില്ലിന്റെ തുക അനുസരിച്ച്","By bill value"))+'</span><span class="tsChip'+(VH.eq?" on":"")+'" onclick="tsPbVehEq(1)">'+E(T("എല്ലാ ബില്ലിനും ഒരേ തുക","Same for every bill"))+'</span></div>'+
+   '<div class="tsM" id="pvSum" style="margin-top:6px;white-space:pre-line;font-weight:700"></div>'+
+   '<button class="tsBtn" onclick="tsPbVehSave()">✔ '+E(T("വീതിച്ച് ചേർക്കുക","Share and save"))+'</button><button class="tsBtn g" onclick="tsCloseSheet()">'+E(T("റദ്ദാക്കുക","Cancel"))+'</button>');
+  vehList();
+ };
+ function vehList(){
+  var l=$("pvList"); if(!l) return; var L=dayBills(VH.d);
+  l.innerHTML=!L.length?'<div class="tsM" style="margin:8px 0">'+E(T("ഈ ദിവസം വാങ്ങിയ ബില്ലുകൾ ഇല്ല","No purchase bills on this day"))+'</div>':
+   L.map(function(b,i){ var on=!VH.off[b.key];
+    return '<div class="tsRow" style="cursor:pointer" onclick="tsPbVehTick('+i+')"><div style="display:flex;gap:10px;align-items:center"><span style="font-size:24px;color:'+(on?'#177044':'#9aa')+'">'+(on?'☑':'☐')+'</span><div><b>'+E(b.su||"—")+'</b>'+(b.bn?' <span class="tsM">'+E(T("ബിൽ ","Bill "))+E(b.bn)+'</span>':'')+'<div class="tsM">'+E(T("സാധനങ്ങൾ ","Items "))+money(itemsVal(b))+'</div></div></div><b id="pvS'+i+'" style="color:#8a4b00;white-space:nowrap"></b></div>';
+   }).join("");
+  window.tsPbVehIn();
+ }
+ function vehPicked(){ return dayBills(VH.d).filter(function(b){ return !VH.off[b.key]; }); }
+ window.tsPbVehDay=function(v){ if(/^\d{4}-\d{2}-\d{2}$/.test(v||"")){ VH.d=v; VH.off={}; vehList(); } };
+ window.tsPbVehTick=function(i){ var b=dayBills(VH.d)[i]; if(!b) return; var a=$("pvA"); if(a) VH.amt=a.value; if(VH.off[b.key]) delete VH.off[b.key]; else VH.off[b.key]=1; vehList(); };
+ window.tsPbVehEq=function(e){ var a=$("pvA"); if(a) VH.amt=a.value; VH.eq=!!e; window.tsPbVeh(); };
+ window.tsPbVehIn=function(){
+  var a=$("pvA"); if(a) VH.amt=a.value; var amt=Math.max(0,parseFloat(VH.amt)||0), L=vehPicked(), sh=amt>0&&L.length?shares(L,amt):[];
+  var A=dayBills(VH.d), keys=L.map(function(b){ return b.key; });
+  A.forEach(function(b,j){ var e=$("pvS"+j); if(e){ var i=keys.indexOf(b.key); e.textContent=i>=0&&sh.length?"+ "+money(sh[i]):""; } });
+  var s=$("pvSum"); if(s) s.textContent=!L.length?T("ബിൽ ഒന്നും ടിക്ക് ചെയ്തിട്ടില്ല","No bill ticked"):L.length+" "+T("ബിൽ","bills")+(amt>0?" · "+T("വണ്ടി ","vehicle ")+money(amt):"");
+ };
+ window.tsPbVehSave=function(){
+  var amt=r2(Math.max(0,parseFloat(VH.amt)||0)), L=vehPicked();
+  if(!(amt>0)){ say(T("വണ്ടി ചാർജ് നൽകുക","Enter the vehicle charge")); return; }
+  if(!L.length){ say(T("ബില്ലുകൾ ടിക്ക് ചെയ്യുക","Tick the bills")); return; }
+  var sh=shares(L,amt), done=0;
+  L.forEach(function(b,bi){
+   var recs=evRecs(b), it=itemsVal(b), a=sh[bi];
+   var ls=recs.map(function(r){ var v=(+r.x.q||0)*(+r.x.rt||0); return it>0?r2(a*v/it):r2(a/recs.length); }), g0=r2(ls.reduce(function(x,v){ return x+v; },0));
+   if(ls.length&&Math.abs(g0-a)>0.004) ls[ls.length-1]=r2(ls[ls.length-1]+a-g0);
+   var g=b.hasG?b.key:H.uid(), made=[], ok=true;
+   recs.forEach(function(r,j){
+    if(!ok) return;
+    var x=Object.assign({},r.x,{g:g,tr:r2((+r.x.tr||0)+ls[j]),vs:r2((+r.x.vs||0)+ls[j]),ln:j});
+    var rec=SH.add("b",x,r.d); if(rec) made.push(rec); else ok=false;
+   });
+   if(!ok){ made.forEach(function(r){ SH.cancel(r.id); }); return; }   /* refused (view-only plan): this bill stays as it was */
+   b.recs.forEach(function(r){ SH.cancel(r.id); });
+   if(!b.hasG) b.pays.forEach(function(r){ SH.cancel(r.id); SH.add("o",Object.assign({},r.x,{bg:g}),r.d); });
+   done++;
+  });
+  if(!done) return;
+  VH.amt=""; VH.off={};
+  say(T("വണ്ടി ചാർജ് ","Vehicle charge ")+money(amt)+T(" "+done+" ബില്ലുകളിലേക്ക് വീതിച്ചു"," shared over "+done+" bills"));
+  UI.closeSheet(); UI.render();
+ };
  window.tsPbDel=function(k){
   var key=decodeURIComponent(k), b=find(key); if(!b) return;
   if(!confirm(T("ഈ ബിൽ ഒഴിവാക്കട്ടേ? സ്റ്റോക്കിൽ നിന്ന് ഈ സാധനങ്ങൾ കുറയും, പണം കൊടുത്ത എൻട്രികളും റദ്ദാകും.","Delete this bill? The stock it added is removed and its payments are cancelled."))) return;
@@ -325,6 +410,7 @@
    if(!fresh.length) return r;      /* refused (e.g. supplier name missing): nothing saved, stay on the form */
    if(later) SH.add("o",{t:"sp",su:s.sup,a:r2(paid),pm:P.pm,bg:fresh[0].x.g},on);
    P.ref=null;
+   if(s.g&&!window.__tcDayFrom){ var gk=s.g; UI.go("purchases"); setTimeout(function(){ if(find(gk)) window.tsPbOpen(enc(gk)); },60); return r; }   /* more items for a saved bill: show that bill again */
    UI.go(window.__tcDayFrom?"day":"purchases");
   }catch(e){}
   return r;
