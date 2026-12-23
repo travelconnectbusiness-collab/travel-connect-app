@@ -938,7 +938,7 @@ const MARKERS = [
   ["functions/api/ai.js", "r.text = tidy(r.text, lang)", "AI answers: modern Malayalam chillu letters, dates DD-MM-YYYY"],
   ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
   ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
-  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261206b", "tc-regdocs loads the new tc-shopui.js"],
+  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261223a", "tc-regdocs loads the new tc-shopui.js"],
   ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
   ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20261214a", "tc-regdocs loads the new tc-shoprep.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
@@ -954,6 +954,16 @@ const MARKERS = [
   ["src/tc-ltloc.js", "window.tcLtLocCopy=", "Live Trip: Copy the Plus Code for Google Maps / WhatsApp"],
   ["src/tc-daybook.js", "id=\"dbDayBal\"", "Day Book: Today's balance (the day's IN - OUT, + or -)"],
   ["src/tc-regdocs.js", "/src/tc-daybook.js?v=20261220a", "tc-regdocs loads the new tc-daybook.js"],
+  ["src/tc-shopui.js", "window.tsPuEdit=", "Purchase form: a typed line can be changed (pencil, Update this line)"],
+  ["src/tc-shopui.js", "window.tsPuStart=", "Purchase form can open on a saved bill to add more items (same bill id)"],
+  ["src/tc-shopui.js", "window.tsSaPk=", "Sale: Loose / whole pack (pack size + pack price of the item)"],
+  ["src/tc-shopui.js", "id=\"psPp\"", "Item form: pack size and price of the whole pack"],
+  ["src/tc-shoppur.js", "window.tsPbMore=", "Purchase bills: Add more items to this bill"],
+  ["src/tc-shoppur.js", "window.tsPbVehSave=", "Purchase bills: one vehicle charge shared over several bills"],
+  ["src/tc-salebill.js", "x.pkq", "Sale bill: a pack sale prints as packs x pack price"],
+  ["src/tc-regdocs.js", "/src/tc-shoppur.js?v=20261223a", "tc-regdocs loads the new tc-shoppur.js"],
+  ["src/tc-regdocs.js", "/src/tc-shopprice.js?v=20261223a", "tc-regdocs loads the new tc-shopprice.js"],
+  ["src/tc-regdocs.js", "/src/tc-salebill.js?v=20261223a", "tc-regdocs loads the new tc-salebill.js"],
 ];
 
 /* ---------- helpers ---------- */
