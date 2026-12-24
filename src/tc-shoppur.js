@@ -20,7 +20,11 @@
       after saving, the bill opens again.
    4) "🚚 One vehicle, several bills" on the list: pick a day, tick its bills, type the vehicle charge once -> it is shared over the ticked bills
       by their item value (or equally, a switch), and inside each bill over its items by value, added to their transport (x.tr; x.vs keeps the
-      shared-vehicle part). The supplier's due (x.cr) does not change - the vehicle is not paid to the supplier. */
+      shared-vehicle part). The supplier's due (x.cr) does not change - the vehicle is not paid to the supplier.
+   5) Edit transport / discount / rate / quantity: when the bill goes UP, the extra is 'Already paid' by default (a chip can make it 'Still to pay the
+      supplier'); before, the extra always became balance to pay (owner: ₹3,385 showed as due on a bill paid in full).
+   6) "👤 Owner's own money": what the owner paid for the shop from his own pocket (records k 'o', x.t 'ow', a = amount, dir 1) and what he took back
+      from the shop (dir -1); the list shows 'the shop owes the owner ₹X'. Not a sale, purchase or expense - it does not change profit. */
 (function(){
  var SH=window.__tcShop, UI=window.__tcShopUi;
  if(!SH||!UI||!UI.pur||window.__tcShopPur) return;
@@ -60,7 +64,8 @@
    '<div style="margin-top:6px"><span class="tsChip'+(V.unpaid?" on":"")+'" onclick="tsPbUnpaid()">⏳ '+E(T("ബാക്കി ഉള്ളവ മാത്രം","Unpaid only"))+'</span></div>'+
    '<div class="tsM" id="pbSum" style="margin-top:6px"></div></div><div class="tsC" id="pbList"></div>'+
    '<button class="tsBtn" onclick="tsOpen(\'purchase\')">📥 '+E(T("പുതിയ വാങ്ങൽ ചേർക്കുക","Add a new purchase"))+'</button>'+
-   '<button class="tsBtn g" onclick="tsPbVeh()">🚚 '+E(T("ഒരു വണ്ടി, പല ബില്ലുകൾ - വണ്ടി ചാർജ് വീതിക്കുക","One vehicle, several bills - share the vehicle charge"))+'</button>';
+   '<button class="tsBtn g" onclick="tsPbVeh()">🚚 '+E(T("ഒരു വണ്ടി, പല ബില്ലുകൾ - വണ്ടി ചാർജ് വീതിക്കുക","One vehicle, several bills - share the vehicle charge"))+'</button>'+
+   '<button class="tsBtn g" onclick="tsOwOpen()">👤 '+E(T("ഉടമയുടെ സ്വന്തം പണം","Owner's own money"))+(owBal()>0.004?' · '+E(T("തിരികെ കിട്ടാൻ ","to get back "))+money(owBal()):'')+'</button>';
   draw();
  },function(){ return "🧾 "+T("വാങ്ങിയ ബില്ലുകൾ","Purchase bills"); });
  function draw(){
@@ -199,7 +204,7 @@
     extra as "Due" (press "Add a payment" if it was paid), a smaller one takes it off the due first. A quantity of 0 removes that item (its stock goes back). */
  function evRecs(b){ return b.recs.slice().sort(function(a,c){ if(a.x.ln!=null&&c.x.ln!=null&&a.x.ln!==c.x.ln) return a.x.ln-c.x.ln; return a.ts<c.ts?-1:a.ts>c.ts?1:(a.id<c.id?-1:1); }); }   /* ln = the line's place in the bill (records made in the same millisecond have no other stable order) */
  window.tsPbItems=function(k){
-  var key=decodeURIComponent(k), b=find(key); if(!b) return;
+  var key=decodeURIComponent(k), b=find(key); if(!b) return; EXD=false;
   var trs=0, dss=0; b.recs.forEach(function(r){ trs+=+r.x.tr||0; dss+=+r.x.ds||0; });
   var rows=evRecs(b).map(function(r,i){
    var p=b.P&&b.P[r.x.p], u=p&&p.u?" ("+p.u+")":"";
@@ -210,10 +215,14 @@
    '<label>'+E(T("കൊണ്ടുവരാനുള്ള ചെലവ് - ട്രാൻസ്പോർട്ട് (ബില്ലിൽ ഒരു തവണ)","Transport for the whole bill (once)"))+'</label><input id="pbEt" type="number" inputmode="decimal" value="'+E(trs>0?r2(trs):"")+'" oninput="tsPbEv()">'+
    '<label>'+E(T("സപ്ലൈയർ തന്ന ഡിസ്കൗണ്ട് (₹) - ബില്ലിൽ നിന്ന് കുറച്ചത്","Discount from the supplier (₹) - taken off the bill"))+'</label><input id="pbEd" type="number" inputmode="decimal" value="'+E(dss>0?r2(dss):"")+'" oninput="tsPbEv()">'+
    '<div class="tsM" id="pbEs" style="margin-top:8px;white-space:pre-line;font-weight:700"></div>'+
-   '<div class="tsM" style="margin:6px 0">'+E(T("ബില്ലിന്റെ തുക കൂടിയാൽ കൂടിയ തുക 'ബാക്കി' ആയി കാണും; കൊടുത്തെങ്കിൽ 'പണം കൊടുത്തു (ചേർക്കുക)' അമർത്തുക. എണ്ണം 0 ആക്കിയാൽ ആ സാധനം ബില്ലിൽ നിന്ന് പോകും.","If the bill gets bigger the extra shows as 'Due' - press 'Add a payment' if it was paid. Quantity 0 removes that item from the bill."))+'</div>'+
+   '<div style="margin:8px 0 4px;font-weight:700">'+E(T("ബില്ലിന്റെ തുക കൂടിയാൽ കൂടിയ തുക:","If the bill goes up, the extra amount is:"))+'</div>'+
+   '<div id="pbEx"><span class="tsChip on" onclick="tsPbExtra(0)">✔ '+E(T("കൊടുത്തുകഴിഞ്ഞു (ഉദാ: വണ്ടിക്കാരന്)","Already paid (e.g. to the vehicle)"))+'</span><span class="tsChip" onclick="tsPbExtra(1)">⏳ '+E(T("സപ്ലൈയർക്ക് ഇനി കൊടുക്കാനുണ്ട്","Still to pay the supplier"))+'</span></div>'+
+   '<div class="tsM" style="margin:6px 0">'+E(T("എണ്ണം 0 ആക്കിയാൽ ആ സാധനം ബില്ലിൽ നിന്ന് പോകും.","Quantity 0 removes that item from the bill."))+'</div>'+
    '<button class="tsBtn" onclick="tsPbItemsSave(\''+enc(key)+'\')">✔ '+E(T("സേവ് ചെയ്യുക","Save"))+'</button><button class="tsBtn g" onclick="tsPbOpen(\''+enc(key)+'\')">← '+E(T("പിന്നോട്ട്","Back"))+'</button>');
   window.tsPbEv();
  };
+ var EXD=false;   /* the extra of a bill that went up: false = already paid (default), true = still to pay the supplier */
+ window.tsPbExtra=function(v){ EXD=!!v; var c=document.querySelectorAll("#pbEx .tsChip"); if(c.length>1){ c[0].classList.toggle("on",!EXD); c[1].classList.toggle("on",EXD); } };
  window.tsPbEv=function(){
   var s=$("pbEs"); if(!s) return;
   var it=0, i=0, a; while((a=$("pbEq"+i))){ var q=Math.max(0,parseFloat(a.value)||0), rt=Math.max(0,parseFloat($("pbEr"+i).value)||0), e=$("pbEa"+i); if(e) e.textContent=q>0?qty(q)+" × "+rt+" = "+money(q*rt):T("ബില്ലിൽ നിന്ന് ഒഴിവാക്കും","Will be removed"); it+=q*rt; i++; }
@@ -233,7 +242,8 @@
   if(!L.length){ say(T("ഒരു സാധനമെങ്കിലും വേണം. മുഴുവൻ ഒഴിവാക്കാൻ 'ഈ ബിൽ ഒഴിവാക്കുക' ഉപയോഗിക്കുക.","At least one item is needed. To remove the whole bill use 'Delete this bill'.")); return; }
   var tr=Math.max(0,parseFloat(($("pbEt")||{}).value)||0), ds=Math.max(0,parseFloat(($("pbEd")||{}).value)||0), items=0; L.forEach(function(z){ items+=z.q*z.rt; });
   if(ds>0&&ds>=items+tr){ say(T("ഡിസ്കൗണ്ട് ബില്ലിന്റെ തുകയേക്കാൾ കൂടുതലാണ്","The discount is more than the bill")); return; }
-  var T1=r2(items+tr-ds), cr1=Math.min(T1,Math.max(0,r2(b.cr+(T1-b.total))));
+  /* 2026-12-23: a bill that went up no longer adds the extra to the supplier's balance by itself - only when 'Still to pay the supplier' is picked (a lower bill still lowers the balance) */
+  var T1=r2(items+tr-ds), cr1=Math.min(T1,Math.max(0,r2(b.cr+(T1>b.total&&!EXD?0:T1-b.total))));
   if(cr1>0.5&&!b.su){ say(T("ബാക്കി ഉള്ളതുകൊണ്ട് കടയുടെ പേര് വേണം: 'തീയതി / കട / ബിൽ നമ്പർ മാറ്റുക' ൽ ചേർക്കുക","A supplier name is needed while something is due: add it under 'Edit date / supplier / bill no.'")); return; }
   var trs=L.map(function(z){ return items>0?r2(tr*(z.q*z.rt)/items):0; }), gt=r2(trs.reduce(function(a,v){ return a+v; },0));
   if(trs.length&&tr>0&&Math.abs(gt-r2(tr))>0.004) trs[trs.length-1]=r2(trs[trs.length-1]+r2(tr)-gt);
@@ -329,6 +339,33 @@
   say(T("വണ്ടി ചാർജ് ","Vehicle charge ")+money(amt)+T(" "+done+" ബില്ലുകളിലേക്ക് വീതിച്ചു"," shared over "+done+" bills"));
   UI.closeSheet(); UI.render();
  };
+ /* ---------- 6) owner's own money ---------- */
+ function owRecs(){ return SH.calc().live.filter(function(r){ return r.k==="o"&&r.x&&r.x.t==="ow"; }).sort(function(a,c){ return a.d<c.d?1:a.d>c.d?-1:(a.ts<c.ts?1:-1); }); }
+ function owBal(){ var v=0; owRecs().forEach(function(r){ v+=(+r.x.dir<0?-1:1)*(+r.x.a||0); }); return r2(v); }
+ window.tsOwOpen=function(){
+  var L=owRecs(), bal=owBal();
+  UI.sheet('<h3 style="margin:0">👤 '+E(T("ഉടമയുടെ സ്വന്തം പണം","Owner's own money"))+'</h3>'+
+   '<div class="tsM">'+E(T("ഷോപ്പിന് വേണ്ടി സ്വന്തം കൈയിൽ നിന്ന് കൊടുത്തതും (വണ്ടി ചാർജ്, സപ്ലൈയർക്ക് കൊടുത്തത്...) ഷോപ്പിൽ നിന്ന് തിരികെ എടുത്തതും. ലാഭക്കണക്കിനെ ബാധിക്കില്ല.","What you paid for the shop from your own pocket (vehicle, a supplier...) and what you took back from the shop. It does not change the profit."))+'</div>'+
+   '<div class="tsRow" style="font-size:18px"><b>'+E(bal>=0?T("ഷോപ്പ് ഉടമയ്ക്ക് തിരികെ തരാനുള്ളത്","The shop owes the owner"):T("ഉടമ ഷോപ്പിന് തിരികെ കൊടുക്കാനുള്ളത്","The owner owes the shop"))+'</b><b style="color:'+(Math.abs(bal)>0.004?'#8a4b00':'#177044')+'">'+money(Math.abs(bal))+'</b></div>'+
+   '<div class="tsG"><div><label>'+E(T("തുക","Amount"))+'</label><input id="owA" type="number" inputmode="decimal" style="font-size:22px"></div><div><label>'+E(T("തീയതി","Date"))+'</label><input id="owD" type="date" value="'+H.today()+'" max="'+H.today()+'"></div></div>'+
+   '<label>'+E(T("എന്തിന് (ഉദാ: കോഴിക്കോട് വണ്ടി ചാർജ്)","What for (e.g. vehicle from Kozhikode)"))+'</label><input id="owN" maxlength="80">'+
+   '<button class="tsBtn" style="background:#8a4b00" onclick="tsOwSave(1)">➕ '+E(T("ഞാൻ ഷോപ്പിന് വേണ്ടി കൊടുത്തു","I paid for the shop"))+'</button>'+
+   '<button class="tsBtn" style="background:#177044" onclick="tsOwSave(-1)">↩ '+E(T("ഷോപ്പിൽ നിന്ന് തിരികെ എടുത്തു","I took it back from the shop"))+'</button>'+
+   (L.length?'<div class="tsC" style="margin-top:10px">'+L.slice(0,40).map(function(r){ var o=+r.x.dir<0;
+     return '<div class="tsRow"><div>'+E(o?T("തിരികെ എടുത്തത്","Taken back"):T("ഉടമ കൊടുത്തത്","Owner paid"))+(r.x.n?' · '+E(r.x.n):'')+'<div class="tsM">'+E(dmy(r.d))+'</div></div><div style="white-space:nowrap"><b style="color:'+(o?'#177044':'#8a4b00')+'">'+(o?'− ':'+ ')+money(+r.x.a||0)+'</b> <button class="tsX" onclick="tsOwDel(\''+r.id+'\')">✕</button></div></div>';
+    }).join("")+'</div>':'')+
+   '<button class="tsBtn g" onclick="tsCloseSheet()">'+E(T("അടയ്ക്കുക","Close"))+'</button>');
+ };
+ window.tsOwSave=function(dir){
+  var a=r2(Math.max(0,parseFloat(($("owA")||{}).value)||0)), d=($("owD")||{}).value||H.today(), n=String(($("owN")||{}).value||"").trim().slice(0,80);
+  if(!(a>0)){ say(T("തുക നൽകുക","Enter the amount")); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>H.today()) d=H.today();
+  var x={t:"ow",a:a,dir:dir<0?-1:1}; if(n) x.n=n;
+  if(!SH.add("o",x,d)) return;
+  say(dir<0?T("തിരികെ എടുത്തത് ചേർത്തു","Taken back - saved"):T("ഉടമ കൊടുത്തത് ചേർത്തു","Owner paid - saved"));
+  UI.render(); window.tsOwOpen();
+ };
+ window.tsOwDel=function(id){ if(!confirm(T("ഈ വരി മായ്ക്കട്ടെ?","Remove this line?"))) return; SH.cancel(id); UI.render(); window.tsOwOpen(); };
  window.tsPbDel=function(k){
   var key=decodeURIComponent(k), b=find(key); if(!b) return;
   if(!confirm(T("ഈ ബിൽ ഒഴിവാക്കട്ടേ? സ്റ്റോക്കിൽ നിന്ന് ഈ സാധനങ്ങൾ കുറയും, പണം കൊടുത്ത എൻട്രികളും റദ്ദാകും.","Delete this bill? The stock it added is removed and its payments are cancelled."))) return;
