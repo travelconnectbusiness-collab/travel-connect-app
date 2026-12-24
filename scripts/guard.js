@@ -966,6 +966,11 @@ const MARKERS = [
   ["src/tc-regdocs.js", "/src/tc-salebill.js?v=20261223a", "tc-regdocs loads the new tc-salebill.js"],
   ["src/tc-shoppur.js", "window.tsPbExtra=", "Bill edit: the extra of a bill that went up is Already paid unless Still to pay is picked"],
   ["src/tc-shoppur.js", "window.tsOwSave=", "Owner's own money: paid for the shop / taken back, balance the shop owes the owner"],
+  ["src/tc-accbook.js", "function quickTrip(", "A typed Trip payment with no bill is a quick trip (id ab:<entry>) - its expenses can be linked to it"],
+  ["src/tc-tripcards.js", "function buildQ(", "Trips tab shows a typed Trip payment (no bill) as a trip card with its expenses and profit"],
+  ["src/tc-tripcards.js", "window.tcTrMakeBill=", "Make a bill from a typed trip payment: the payment moves onto the new bill (not counted twice)"],
+  ["src/tc-regdocs.js", "/src/tc-accbook.js?v=20261224a", "tc-regdocs loads the new tc-accbook.js"],
+  ["src/tc-regdocs.js", "/src/tc-tripcards.js?v=20261224a", "tc-regdocs loads the new tc-tripcards.js"],
 ];
 
 /* ---------- helpers ---------- */
