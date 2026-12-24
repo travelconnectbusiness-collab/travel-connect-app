@@ -12,7 +12,11 @@
      has edited is kept. The owner can edit or delete any entry and add new ones.
    PLAN: Premium (and Owner Free) = unlimited. Everyone else: full use for 60 days from the first time the book is
      opened (db.settings.accStart, kept on the phone only), then view / export (CSV) only.
-   Premium accounts: both lists are part of the automatic Cloud Backup (TC_BK_LISTS). */
+   Premium accounts: both lists are part of the automatic Cloud Backup (TC_BK_LISTS).
+   2026-12-24 (owner typed a ₹3,500 'Trip payment' straight into + Income - the trip was missing from the Trips tab and its edit had no
+   'Expense of this trip'): a typed Trip payment / Advance that is not on a bill is a QUICK TRIP of its own. Its id for linking is "ab:<entry id>":
+   'Expense of this trip' on it, the 'Which trip' box of a new expense lists it, a same-day same-vehicle expense offers it, and tc-tripcards.js
+   shows it as a trip card (and can turn it into a Quick Bill, the payment moving onto the bill without being counted twice). */
 (function(){
  if(window.__tcAccBook) return;
  window.__tcAccBook=1;
@@ -464,7 +468,11 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
   entryForm(null,"out",v?v.id:"-");
  };
  /* read-only helpers for tc-tripcards.js */
- window.__tcAbApi={filtered:filtered,sums:sums,popts:function(){ return [["month",B("This month","ഈ മാസം")],["last",B("Last month","കഴിഞ്ഞ മാസം")],["year",B("This year","ഈ വർഷം")],["all",B("All time","എല്ലാ കാലവും")]]; },entries:entries,ST:ST,periodRange:periodRange,vById:vById,matchVehicle:matchVehicle,isDrv:isDrv,catLabel:catLabel,canWrite:canWrite,routeOf:routeOf,todayIso:todayIso};
+ /* a typed trip payment that is not on a bill = a quick trip of its own (2026-12-24) */
+ function quickTrip(e){ return !!(e&&e.type==="in"&&!e.deleted&&!e.tripId&&e.src!=="bill"&&(e.cat==="Trip income"||e.cat==="Trip balance"||e.cat==="Advance")); }
+ function quickOn(d){ return entries().filter(function(e){ return quickTrip(e)&&e.date===d; }); }
+ function quickLabel(e){ return [e.customer,e.note].filter(Boolean).join(" · ")||B("Trip payment","ട്രിപ്പ് പേയ്മെന്റ്"); }
+ window.__tcAbApi={quickTrip:quickTrip,quickLabel:quickLabel,eById:eById,mny:mny,filtered:filtered,sums:sums,popts:function(){ return [["month",B("This month","ഈ മാസം")],["last",B("Last month","കഴിഞ്ഞ മാസം")],["year",B("This year","ഈ വർഷം")],["all",B("All time","എല്ലാ കാലവും")]]; },entries:entries,ST:ST,periodRange:periodRange,vById:vById,matchVehicle:matchVehicle,isDrv:isDrv,catLabel:catLabel,canWrite:canWrite,routeOf:routeOf,todayIso:todayIso};
  /* new entry for a chosen day (used by the Day Book) */
  window.tcAbAddOn=function(type,day){ if(!canWrite()){ locked(); return; } PRE={date:day||todayIso()}; entryForm(null,type); };
  window.tcAbOpenBill=function(tripId){
@@ -692,7 +700,9 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
   var L=(db.trips||[]).map(function(t){
    var q=(db.quotes||[]).filter(function(x){ return x.id===t.quoteId; })[0]; if(!q) return null;
    return {id:t.id,d:String(t.startDate||q.startDate||t.created||"").slice(0,10),nm:t.customer||q.customer||"",r:routeOf(t,q)};
-  }).filter(Boolean).sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:0; });
+  }).filter(Boolean);
+  entries().forEach(function(e){ if(quickTrip(e)) L.push({id:"ab:"+e.id,d:e.date,nm:quickLabel(e),r:mny(e.amount)+" "+B("(no bill)","(ബിൽ ഇല്ല)")}); });
+  L.sort(function(a,b){ return a.d<b.d?1:a.d>b.d?-1:0; });
   var shown=L.slice(0,40); if(cur&&!shown.some(function(x){ return x.id===cur; })){ var c=L.filter(function(x){ return x.id===cur; })[0]; if(c) shown.push(c); }
   if(!shown.length) return "";
   var opts=[["",B("- not for a trip -","- ട്രിപ്പിന് വേണ്ടിയല്ല -")]].concat(shown.map(function(x){ return [x.id,[x.d?tcFormatDate(x.d):"",x.nm,x.r].filter(Boolean).join(" · ")]; }));
@@ -712,7 +722,7 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
    return d>=d0&&d<=ymd(d1);
   }).sort(function(a,b){ var x=String(a.startDate||""), y=String(b.startDate||""); return x<y?1:x>y?-1:0; });
  }
- function tripVehId(tid){ var t=(db.trips||[]).filter(function(x){ return x.id===tid; })[0], q=t?tripQ(t):null, v=q?matchVehicle(q.vehicleNo,q.vehicle):null; return v?v.id:""; }
+ function tripVehId(tid){ if(String(tid||"").indexOf("ab:")===0){ var qe=eById(String(tid).slice(3)); return qe&&qe.vehId&&vById(qe.vehId)?qe.vehId:""; } var t=(db.trips||[]).filter(function(x){ return x.id===tid; })[0], q=t?tripQ(t):null, v=q?matchVehicle(q.vehicleNo,q.vehicle):null; return v?v.id:""; }
  function chipsHtml(kind,cur){
   return (kind==="veh"?VEH_CH:TRIP_CH).map(function(c){
    return '<button type="button" class="'+(c===cur?"primary":"")+'" data-cat="'+E(c)+'" onclick="tcAbPick(this.getAttribute(\'data-cat\'))" style="font-size:13px;padding:6px 10px">'+E(catLabel(c))+'</button>';
@@ -754,7 +764,7 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
  };
  function simpleOutForm(cur,vehId){
   var fixed=!!(PRE&&PRE.tripId), d=(PRE&&PRE.date)||todayIso();
-  var on=fixed?[]:tripsOn(d), defTrip=fixed?"":(on[0]?on[0].id:"");
+  var on=fixed?[]:tripsOn(d), qo=fixed?[]:quickOn(d), defTrip=fixed?"":(on[0]?on[0].id:(qo[0]?"ab:"+qo[0].id:""));
   var kind=fixed?"trip":((PRE&&PRE.cat&&VEH_CH.indexOf(PRE.cat)>0&&TRIP_CH.indexOf(PRE.cat)<0)?"veh":(defTrip?"trip":"veh"));
   KIND=kind;
   if((kind==="veh"?VEH_CH:TRIP_CH).indexOf(cur)<0&&!(PRE&&PRE.cat)) cur="Fuel";
@@ -799,14 +809,15 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
    '<label id="abLitRow" style="display:'+(cur==="Fuel"?"":"none")+'">'+E(B("Fuel litres (optional)","ഇന്ധനം ലിറ്റർ (ഓപ്ഷണൽ)"))+'<input id="abLit" type="number" inputmode="decimal" min="0" value="'+E(e&&e.litres?e.litres:"")+'"></label>'+
    (t==="out"&&!(e&&e.src==="bill")&&!(isNew&&PRE&&PRE.tripId)?tripSelHtml(e?e.tripId:""):"")+
    '<label>'+E(B("Note","കുറിപ്പ്"))+'<input id="abNote" value="'+E(e?e.note:"")+'"></label></div>'+
-   '<div class="actions"><button class="primary" onclick="tcAbSave(\''+(e?e.id:"")+'\',\''+t+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button>'+(e&&e.type==="in"&&e.src==="bill"?'<button onclick="tcAbTripExp(\''+e.id+'\')">- '+E(B("Expense of this trip","ഈ ട്രിപ്പിന്റെ ചെലവ്"))+'</button>':'')+(e?'<button class="danger" onclick="tcAbDel(\''+e.id+'\')">'+E(B("Delete","ഇല്ലാതാക്കുക"))+'</button>':'')+'<button onclick="closeModal()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button></div>';
+   '<div class="actions"><button class="primary" onclick="tcAbSave(\''+(e?e.id:"")+'\',\''+t+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button>'+(e&&e.type==="in"&&(e.src==="bill"||quickTrip(e))?'<button onclick="tcAbTripExp(\''+e.id+'\')">- '+E(B("Expense of this trip","ഈ ട്രിപ്പിന്റെ ചെലവ്"))+'</button>':'')+
+    (e&&quickTrip(e)&&typeof window.tcTrMakeBill==="function"?'<button onclick="tcTrMakeBill(\''+e.id+'\')">&#129534; '+E(B("Make a bill","ബില്ല് ഉണ്ടാക്കുക"))+'</button>':'')+(e?'<button class="danger" onclick="tcAbDel(\''+e.id+'\')">'+E(B("Delete","ഇല്ലാതാക്കുക"))+'</button>':'')+'<button onclick="closeModal()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button></div>';
   modal(h); litToggle();
  }
  window.tcAbAdd=function(type,vehId){ if(!canWrite()){ locked(); return; } PRE=(ST.tab==="day"&&typeof window.tcDbDay==="function")?{date:window.tcDbDay()}:null; entryForm(null,type,vehId); };   /* in the Day Book a new entry is for the day being looked at */
  window.tcAbTripExp=function(id){
   var e=eById(id); if(!e) return;
   if(!canWrite()){ locked(); return; }
-  PRE={customer:e.customer||"",route:e.route||"",tripId:e.tripId||"",date:e.date,cat:"Fuel"};
+  PRE={customer:e.customer||"",route:e.route||"",tripId:e.tripId||(quickTrip(e)?"ab:"+e.id:""),date:e.date,cat:"Fuel"};
   entryForm(null,"out",e.vehId||"-");   /* "-" = the trip's vehicle is not chosen: leave it empty (do not guess) */
  };
 
@@ -887,6 +898,10 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
      o.tripId=t.id; o.customer=nm; o.route=routeOf(t,q); return;
     }
    }
+   if(!hits.length){   /* a typed trip payment of the same day and vehicle (no bill) */
+    var qh=quickOn(o.date).filter(function(x){ return x.vehId&&x.vehId===o.vehId; })[0];
+    if(qh&&confirm(B("Add this to the trip '"+quickLabel(qh)+"' ("+mny(qh.amount)+")?\nOK = add to that trip, Cancel = keep it separate.","ഇത് '"+quickLabel(qh)+"' ട്രിപ്പിൽ ("+mny(qh.amount)+") ചേർക്കട്ടേ?\nOK = ആ ട്രിപ്പിൽ ചേർക്കുക, Cancel = വേറെ വെക്കുക."))){ o.tripId="ab:"+qh.id; o.customer=qh.customer||""; o.route=qh.route||""; }
+   }
   }catch(e){}
  }
  window.tcAbSave=function(id,type){
@@ -903,7 +918,9 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
   var e=id?eById(id):null, others=0, key="";
   if($("abTrip")){   /* the "For trip" box: set or clear the link to a trip */
    var tv=val("abTrip"), tt=(db.trips||[]).filter(function(x){ return x.id===tv; })[0], tq=tt?(db.quotes||[]).filter(function(x){ return x.id===tt.quoteId; })[0]:null;
+   var qe=tv.indexOf("ab:")===0?eById(tv.slice(3)):null;
    if(tt&&tq){ o.tripId=tt.id; o.customer=tt.customer||tq.customer||""; o.route=routeOf(tt,tq); }
+   else if(qe&&quickTrip(qe)){ o.tripId=tv; o.customer=qe.customer||""; o.route=qe.route||""; }
    else if(e&&e.tripId){ o.tripId=""; o.customer=""; o.route=""; }
   }
   if(e){
