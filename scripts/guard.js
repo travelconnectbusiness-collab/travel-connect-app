@@ -961,9 +961,11 @@ const MARKERS = [
   ["src/tc-shoppur.js", "window.tsPbMore=", "Purchase bills: Add more items to this bill"],
   ["src/tc-shoppur.js", "window.tsPbVehSave=", "Purchase bills: one vehicle charge shared over several bills"],
   ["src/tc-salebill.js", "x.pkq", "Sale bill: a pack sale prints as packs x pack price"],
-  ["src/tc-regdocs.js", "/src/tc-shoppur.js?v=20261223a", "tc-regdocs loads the new tc-shoppur.js"],
+  ["src/tc-regdocs.js", "/src/tc-shoppur.js?v=20261223b", "tc-regdocs loads the new tc-shoppur.js"],
   ["src/tc-regdocs.js", "/src/tc-shopprice.js?v=20261223a", "tc-regdocs loads the new tc-shopprice.js"],
   ["src/tc-regdocs.js", "/src/tc-salebill.js?v=20261223a", "tc-regdocs loads the new tc-salebill.js"],
+  ["src/tc-shoppur.js", "window.tsPbExtra=", "Bill edit: the extra of a bill that went up is Already paid unless Still to pay is picked"],
+  ["src/tc-shoppur.js", "window.tsOwSave=", "Owner's own money: paid for the shop / taken back, balance the shop owes the owner"],
 ];
 
 /* ---------- helpers ---------- */
