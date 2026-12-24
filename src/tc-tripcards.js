@@ -4,7 +4,11 @@
      1 Trip details  2 Income  3 Expenses by category  4 Total expense and PROFIT  5 Payment  6 Driver tips (info)
      7 buttons: Edit trip / Payment received / + Expense / Share (WhatsApp text WITHOUT profit and expenses) / Open bill.
    Numbers come from the Trip & Accounts book (entries linked to the trip) and the bill - nothing new is stored.
-   Uses the period + vehicle filters of the Accounts page (trip date). Needs tc-accbook.js (window.__tcAbApi). */
+   Uses the period + vehicle filters of the Accounts page (trip date). Needs tc-accbook.js (window.__tcAbApi).
+   2026-12-24: a Trip payment typed straight into + Income (no bill) is a trip too: card 'No bill - typed in the book', its report (payment,
+   expenses linked to "ab:<entry id>", profit) with Edit payment / - Expense / Make a bill. 'Make a bill' opens Quick Bill filled with the date,
+   name and vehicle; when the bill is saved the typed payment becomes that bill's payment (same amount, date and mode - not counted twice) and
+   the trip's expenses move to the new bill. */
 (function(){
  if(window.__tcTripCards) return;
  window.__tcTripCards=1;
@@ -53,6 +57,16 @@
     drvVia:drvVia,drvViaOwed:drvViaOwed,drvDirect:drvDirect,vehId:vehId,billed:!!(t.billNo||t.status==="completed")};
   }catch(e){ return null; }
  }
+ function buildQ(e,byTrip){
+  try{
+   var a=A(), es=[e].concat(byTrip["ab:"+e.id]||[]), inc=0,out=0,tip=0,drvVia=0,drvViaOwed=0,drvDirect=0;
+   es.forEach(function(x){ var v=+x.amount||0;
+    if(a.isDrv(x)){ if(x.direct) drvDirect+=v; else{ drvVia+=v; if(!x.drvPaid) drvViaOwed+=v; } return; }
+    if(x.type==="in"){ inc+=v; if(x.cat==="Tip") tip+=v; } else out+=v; });
+   return {quick:true,e:e,t:{id:"ab:"+e.id,customer:a.quickLabel(e),pickup:e.route||""},q:{},es:es,date:e.date,bill:0,paid:0,disc:0,bal:0,inc:inc,out:out,tip:tip,profit:inc-out,
+    drvVia:drvVia,drvViaOwed:drvViaOwed,drvDirect:drvDirect,vehId:e.vehId||"",billed:false};
+  }catch(x){ return null; }
+ }
  function allTrips(){
   var a=A(); if(!a) return [];
   var r=a.periodRange(a.ST.period), veh=a.ST.veh, byTrip={}, out=[];
@@ -66,10 +80,17 @@
    else if(veh!=="all"&&x.vehId!==veh) return;
    out.push(x);
   });
+  if(a.quickTrip) a.entries().forEach(function(e){   /* typed trip payments without a bill */
+   if(!a.quickTrip(e)) return;
+   var x=buildQ(e,byTrip); if(!x||x.date<r[0]||x.date>r[1]) return;
+   if(veh==="none"){ if(x.vehId&&a.vById(x.vehId)) return; } else if(veh!=="all"&&x.vehId!==veh) return;
+   out.push(x);
+  });
   out.sort(function(p,q){ return p.date<q.date?1:p.date>q.date?-1:0; });
   return out;
  }
  function one(id){
+  if(String(id).indexOf("ab:")===0){ var a=A(), e=a&&a.eById(String(id).slice(3)); if(!e||!a.quickTrip(e)) return null; var bt={}; a.entries().forEach(function(x){ if(x.tripId===id) (bt[id]=bt[id]||[]).push(x); }); return buildQ(e,bt); }
   var t=(db.trips||[]).filter(function(x){ return x.id===id; })[0]; if(!t) return null;
   var byTrip={}; A().entries().forEach(function(e){ if(e.tripId===id) (byTrip[id]=byTrip[id]||[]).push(e); });
   return build(t,byTrip);
@@ -78,7 +99,8 @@
  function chip(x){
   var g='background:#e6f7e9;color:#1c6b2c', r='background:#fdeaea;color:#b3261e', st='border-radius:10px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap';
   var h;
-  if(!x.billed&&x.bal<=0&&x.paid<=0) h='<span style="background:#eef1f4;color:#555;'+st+'">'+E(B("No bill yet","ബിൽ ആയിട്ടില്ല"))+'</span>';
+  if(x.quick) h='<span style="background:#fff4e0;color:#8a4b00;'+st+'">&#129534; '+E(B("No bill - typed in the book","ബിൽ ഇല്ല - ബുക്കിൽ നേരിട്ട് ചേർത്തത്"))+'</span>';
+  else if(!x.billed&&x.bal<=0&&x.paid<=0) h='<span style="background:#eef1f4;color:#555;'+st+'">'+E(B("No bill yet","ബിൽ ആയിട്ടില്ല"))+'</span>';
   else if(x.bal>0) h='<span style="'+r+';'+st+'">&#128308; '+E(B("Pending","ബാക്കി"))+' '+mny(x.bal)+'</span>';
   else if(x.disc>0) h='<span style="'+g+';'+st+'">&#9989; '+E(B("Settled (discount ","തീർന്നു (ഡിസ്കൗണ്ട് "))+mny(x.disc)+')</span>';
   else h='<span style="'+g+';'+st+'">&#9989; '+E(B("Fully received","പൂർണ്ണമായും കിട്ടി"))+'</span>';
@@ -114,6 +136,7 @@
  function kv(l,v){ return '<div style="padding:2px 0;font-size:13.5px"><span class="muted" style="font-size:12px">'+E(l)+'</span><br><span style="word-break:break-word">'+v+'</span></div>'; }
  window.tcTrOpen=function(id){
   var x=one(id); if(!x) return;
+  if(x.quick){ openQuick(x); return; }
   var t=x.t, q=x.q, a=A(), ds=dests(q), drop=q.returnPoint||"";
   var tm=t.startTime||q.startTime||"";
   var veh=[q.vehicle,q.vehicleNo].filter(Boolean).join(" · ");
@@ -166,6 +189,71 @@
    '<button onclick="tcTrDo(\'bill\',\''+id+'\')" style="'+bs+'">'+E(B("Open bill","ബിൽ തുറക്കുക"))+'</button>'+
    '<button onclick="closeModal()" style="'+bs+'">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>';
   modal(h);
+ };
+ /* the report of a typed trip payment (no bill) */
+ function openQuick(x){
+  var a=A(), e=x.e, v=x.vehId&&a.vById(x.vehId), bs='font-size:13px;padding:6px 12px';
+  var h='<h2 style="margin-bottom:2px">&#129523; '+E(x.t.customer)+'</h2><div style="margin-bottom:4px">'+chip(x)+'</div>';
+  h+=sec(1,B("Trip details","ട്രിപ്പ് വിവരങ്ങൾ"),kv(B("Date","തീയതി"),E(dd(x.date)))+(e.route?kv(B("Route","റൂട്ട്"),E(e.route)):"")+kv(B("Vehicle","വാഹനം"),E(v?[v.name,v.no].filter(Boolean).join(" · "):"-"))+(e.note?kv(B("Note","കുറിപ്പ്"),E(e.note)):""));
+  var ins=x.es.filter(function(y){ return y.type==="in"&&!a.isDrv(y); });
+  var d2=ins.map(function(y){ return row(E(a.catLabel(y.cat))+' <span class="muted" style="font-size:11.5px">'+E([dd(y.date),y.mode].filter(Boolean).join(" · "))+'</span>',mny(y.amount)); }).join("");
+  d2+=row(E(B("Total income (money received)","ആകെ വരവ് (കിട്ടിയ പണം)")),'<b style="color:#1c6b2c">'+mny(x.inc)+'</b>',true);
+  h+=sec(2,B("Income","വരവ്"),d2);
+  var by={}, order=[];
+  x.es.filter(function(y){ return y.type==="out"; }).forEach(function(y){ if(!(y.cat in by)){ by[y.cat]=0; order.push(y.cat); } by[y.cat]+=(+y.amount||0); });
+  h+=sec(3,B("Expenses","ചെലവ്"),order.map(function(c){ return row(E(a.catLabel(c)),mny(by[c])); }).join("")||'<div class="muted" style="font-size:12.5px">'+E(B("No expense added for this trip.","ഈ ട്രിപ്പിന് ചെലവ് ചേർത്തിട്ടില്ല."))+'</div>');
+  h+=sec(4,B("Result","ഫലം"),row(E(B("Total expense","ആകെ ചെലവ്")),'<b style="color:#a12d2d">'+mny(x.out)+'</b>')+
+   '<div style="text-align:center;margin:6px 0 2px;padding:8px;border-radius:10px;background:'+(x.profit>=0?'#e6f7e9':'#fdeaea')+'"><div style="font-size:12px;color:#555">'+E(B("PROFIT","ലാഭം"))+'</div><div style="font-size:26px;font-weight:800;color:'+(x.profit>=0?'#1c6b2c':'#a12d2d')+'">'+mny(x.profit)+'</div></div>');
+  h+='<div class="actions" style="margin-top:12px;flex-wrap:wrap">'+
+   (a.canWrite()?'<button onclick="tcTrQ(\'edit\',\''+e.id+'\')" style="'+bs+'">&#9998; '+E(B("Edit payment","പേയ്മെന്റ് തിരുത്തുക"))+'</button>'+
+    '<button onclick="tcTrQ(\'exp\',\''+e.id+'\')" style="'+bs+'">- '+E(B("Expense","ചെലവ്"))+'</button>'+
+    '<button class="primary" onclick="tcTrMakeBill(\''+e.id+'\')" style="'+bs+'">&#129534; '+E(B("Make a bill","ബില്ല് ഉണ്ടാക്കുക"))+'</button>':'')+
+   '<button onclick="closeModal()" style="'+bs+'">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>';
+  modal(h);
+ }
+ window.tcTrQ=function(what,eid){ closeModal(); try{ if(what==="edit") tcAbEdit(eid); else if(what==="exp") tcAbTripExp(eid); }catch(e){} };
+ /* Make a bill from a typed trip payment: Quick Bill filled in; on save the payment moves onto the new bill */
+ var CONV=null, wrapped=false;
+ function wrapSave(){
+  if(wrapped||typeof window.saveQuickBill!=="function") return; wrapped=true;
+  var orig=window.saveQuickBill;
+  window.saveQuickBill=function(){
+   var bx=document.getElementById("tcTrConv"), cv=(bx&&bx.getAttribute("data-e")===CONV)?CONV:null, before=(db.trips||[]).length;   /* only the Quick Bill opened by Make a bill (its note box is on screen) */
+   var r=orig.apply(this,arguments);
+   try{
+    if(cv&&(db.trips||[]).length>before){
+     var a=A(), e=a&&a.eById(cv), tr=db.trips[0];
+     if(e&&tr&&a.quickTrip(e)){
+      var at=new Date(e.date+"T12:00:00").toISOString(), m=(e.mode==="Cash"||e.mode==="UPI"||e.mode==="Bank")?e.mode:"Cash", amt=+e.amount||0;
+      tr.payments=tr.payments||[]; tr.payments.push({amount:amt,method:m,at:at});
+      var q=(db.quotes||[]).filter(function(y){ return y.id===tr.quoteId; })[0]||{};
+      var old="ab:"+e.id;
+      e.key="pay:"+tr.id+":"+at+":"+amt; e.src="bill"; e.tripId=tr.id; e.edited=true; e.customer=tr.customer||q.customer||e.customer||""; try{ e.route=a.routeOf(tr,q); }catch(x){}
+      a.entries().forEach(function(y){ if(y.tripId===old){ y.tripId=tr.id; y.customer=e.customer; y.route=e.route; } });
+      CONV=null;
+      try{ save(); }catch(x){}
+      try{ toast(B("Bill made - the payment of ","ബില്ല് ഉണ്ടാക്കി - ")+mny(amt)+B(" is on it"," പേയ്മെന്റ് അതിൽ ചേർത്തു")); }catch(x){}
+     }
+    }
+   }catch(x){}
+   return r;
+  };
+ }
+ window.tcTrMakeBill=function(eid){
+  var a=A(), e=a&&a.eById(eid); if(!e||!a.quickTrip(e)) return;
+  if(typeof window.openQuickBillForm!=="function") return;
+  try{ closeModal(); }catch(x){}
+  wrapSave(); CONV=null;
+  window.openQuickBillForm(); CONV=eid;   /* (openQuickBillForm of tc-bkflow.js clears its own flag, not this one) */
+  var set=function(id,v){ var el=document.getElementById(id); if(el&&v!=null&&v!==""&&!el.value) el.value=v; };
+  var dt=document.getElementById("qbDate"); if(dt&&e.date) dt.value=e.date;
+  set("qbName",e.customer||"");
+  var v=e.vehId&&a.vById(e.vehId); if(v){ set("qbVehicle",v.name||""); set("qbVehicleNo",v.no||""); }
+  var box=document.createElement("div");
+  box.id="tcTrConv"; box.setAttribute("data-e",eid);
+  box.style.cssText="background:#fff4e0;border:1px solid #e3b26b;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px";
+  box.innerHTML="&#129534; "+E(B("Bill for the trip payment of ","ഈ ട്രിപ്പ് പേയ്മെന്റിന്റെ ബില്ല്: "))+"<b>"+mny(e.amount)+"</b> ("+E(dd(e.date))+"). "+E(B("It is already received - it will be put on this bill as paid, not counted twice.","ഇത് ഇതിനകം കിട്ടിയതാണ് - ഈ ബില്ലിൽ കിട്ടിയതായി ചേർക്കും, രണ്ട് തവണ കണക്കാക്കില്ല."));
+  try{ var tgt=document.getElementById("qbName"); var host=tgt?tgt.closest(".grid"):null; if(host&&host.parentNode) host.parentNode.insertBefore(box,host); }catch(x){}
  };
  window.tcTrDo=function(what,id){
   closeModal();
