@@ -975,6 +975,8 @@ const MARKERS = [
   ["src/tc-dropmin.js", "grid.insertBefore(d,rl.nextSibling)", "Drop trip charges box sits right under the Rate box, Malayalam labels"],
   ["src/tc-regdocs.js", "/src/tc-dropmin.js?v=20261229a", "tc-regdocs loads the new tc-dropmin.js"],
   ["src/tc-regdocs.js", "/src/tc-livetrip.js?v=20261229a", "tc-regdocs loads the new tc-livetrip.js"],
+  ["src/tc-tipbill.js", "Total received from customer", "Bill print / image / PDF / Billing page: Tip received + Total received from customer when the trip has a tip"],
+  ["src/tc-regdocs.js", "/src/tc-tipbill.js?v=20261229a", "tc-regdocs loads tc-tipbill.js"],
 ];
 
 /* ---------- helpers ---------- */
