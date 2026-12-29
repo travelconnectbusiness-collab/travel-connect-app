@@ -971,6 +971,10 @@ const MARKERS = [
   ["src/tc-tripcards.js", "window.tcTrMakeBill=", "Make a bill from a typed trip payment: the payment moves onto the new bill (not counted twice)"],
   ["src/tc-regdocs.js", "/src/tc-accbook.js?v=20261224a", "tc-regdocs loads the new tc-accbook.js"],
   ["src/tc-regdocs.js", "/src/tc-tripcards.js?v=20261224a", "tc-regdocs loads the new tc-tripcards.js"],
+  ["src/tc-livetrip.js", "window.openQuickBillForm();   /* the full Quick Bill", "Live Trip Log 'Create Bill' opens the full Quick Bill (Drop trip charges box included)"],
+  ["src/tc-dropmin.js", "grid.insertBefore(d,rl.nextSibling)", "Drop trip charges box sits right under the Rate box, Malayalam labels"],
+  ["src/tc-regdocs.js", "/src/tc-dropmin.js?v=20261229a", "tc-regdocs loads the new tc-dropmin.js"],
+  ["src/tc-regdocs.js", "/src/tc-livetrip.js?v=20261229a", "tc-regdocs loads the new tc-livetrip.js"],
 ];
 
 /* ---------- helpers ---------- */
