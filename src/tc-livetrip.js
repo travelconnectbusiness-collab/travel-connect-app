@@ -5,7 +5,9 @@
    places, total km, days, hours).
    DATA: db.liveTrips (inside the app's own saved data, written with save() after EVERY change), so leaving the
    screen, Back, closing the app or restarting the phone never loses anything; a trip is removed only when the
-   owner taps Delete. Premium accounts: db.liveTrips is also part of the automatic Cloud Backup. */
+   owner taps Delete. Premium accounts: db.liveTrips is also part of the automatic Cloud Backup.
+   2026-12-29: 'Create Bill' opens the FULL Quick Bill (window.openQuickBillForm, with every add-on) - it opened the bare form, so a Drop
+   bill made from the log had no 'Drop trip charges' box (return KM / minimum charge), no Airport / Railway types, no Trip name. */
 (function(){
  window.__tcLiveTrip=1;
  var E=function(v){ return typeof esc==="function"?esc(v):String(v==null?"":v).replace(/[&<>"']/g,function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); };
@@ -331,14 +333,14 @@
  window.tcLtBill=function(id){
   var t=find(id); if(!t) return;
   if(t.status==="active"){ say(B("End the trip first","ആദ്യം ട്രിപ്പ് അവസാനിപ്പിക്കുക")); tcLtEndForm(id); return; }
-  if(typeof origOpenQB!=="function"){ say("Quick Bill is not available"); return; }
+  if(typeof window.openQuickBillForm!=="function"){ say("Quick Bill is not available"); return; }
   var T=totals(t), route=[], pickup="";
   sortedStops(t).forEach(function(s){
    if(s.type==="stop"||s.type==="end") return;
    if(s.type==="pickup"&&!pickup){ pickup=s.place; return; }
    route.push(s.place);
   });
-  origOpenQB();
+  window.openQuickBillForm();   /* the full Quick Bill with every later add-on (Drop trip charges box, Airport / Railway types, Trip name...) - 2026-12-29; it was the bare form */
   billingId=id;
   setIf("qbName",t.customer); setIf("qbMobile",t.mobile); setIf("qbVehicle",t.vehicle); setIf("qbVehicleNo",t.vehicleNo);
   setIf("qbDriverName",t.driverName); setIf("qbDriverMobile",t.driverMobile);
