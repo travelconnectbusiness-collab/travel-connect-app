@@ -11,7 +11,10 @@
    4) Trip types "Airport Trip" and "Railway Station Trip" (same fare as a One Day trip: the Competitive package, KM garage to garage)
       and an optional "Trip name" box (e.g. "Airport drop", "Railway station pickup") that prints on the bill as the Service line.
       Nothing typed = the bill shows only the trip type.
-   The bill shows the working in its "Service" line ("Drop: 45 KM + 15 KM return = 60 KM at Rs.21/KM, minimum charge Rs.2,500 applied"). */
+   The bill shows the working in its "Service" line ("Drop: 45 KM + 15 KM return = 60 KM at Rs.21/KM, minimum charge Rs.2,500 applied").
+   2026-12-29 (owner's 74 KM drop with a return run, Rs.2,000 taken - he never saw this box): the box now sits right under the Rate box
+   (it was after Trip date, far down the form) and its labels are in Malayalam too. (tc-livetrip.js's 'Create Bill' now opens the full
+   Quick Bill, so the box is there for bills made from the Live Trip Log as well.) */
 (function(){
  if(window.__tcDropMin) return;
  window.__tcDropMin=1;
@@ -82,13 +85,14 @@
 
  /* ---- Quick Bill form ---- */
  function $(id){ return document.getElementById(id); }
+ function B(en,ml){ try{ return typeof tcBl==="function"?tcBl(en,ml):en; }catch(e){ return en; } }
  function dropCat(){ var cs=$("qbCat"); if(!cs||cs.value==="") return null; var c=db.categories[+cs.value]; return c&&c.drop?c:null; }
  function fmt(n){ return typeof money==="function"?money(n):("Rs."+n); }
  function refreshLabels(){
   var m=$("qbDropMode"); if(!m) return;
   var c=dropCat(), t=c?retTerms(c):null;
-  m.options[0].textContent="Drop point KM only"+(c?" (first "+(Number(c.drop.incKm)||0)+" KM "+fmt(c.drop.rate)+", then "+fmt(c.drop.addKm)+"/KM)":"");
-  m.options[1].textContent="Trip KM + Return KM"+(c?" (first "+t.inc+" KM "+fmt(c.drop.rate)+", then "+fmt(t.add)+"/KM)":"");
+  m.options[0].textContent=B("Drop point KM only","ഇറക്കിയ സ്ഥലം വരെയുള്ള KM മാത്രം")+(c?" (first "+(Number(c.drop.incKm)||0)+" KM "+fmt(c.drop.rate)+", then "+fmt(c.drop.addKm)+"/KM)":"");
+  m.options[1].textContent=B("Trip KM + Return KM","ട്രിപ്പ് KM + തിരിച്ചുള്ള KM")+(c?" (first "+t.inc+" KM "+fmt(c.drop.rate)+", then "+fmt(t.add)+"/KM)":"");
  }
  function toggle(){
   var box=$("qbDropBox"), rt=$("qbRate"); if(!box||!rt) return;
@@ -100,13 +104,14 @@
  function inject(){
   var rt=$("qbRate"); if(!rt||$("qbDropBox")) return;
   var grid=rt.closest(".grid"); if(!grid) return;
-  var d=document.createElement("div"); d.id="qbDropBox"; d.className="ratebox"; d.style.display="none"; d.style.margin="8px 0";
-  d.innerHTML='<b>Drop trip charges</b><div class="grid">'+
-   '<label>Minimum charge (optional)<input id="qbMinCharge" type="number" inputmode="decimal" placeholder="e.g. 2500"></label>'+
-   '<label>KM method<select id="qbDropMode"><option value="oneway">Drop point KM only</option><option value="return">Trip KM + Return KM</option></select></label>'+
-   '<label id="qbRetKmLbl" style="display:none">Return KM (drop place to garage)<input id="qbRetKm" type="number" inputmode="decimal" value="0"></label></div>'+
-   '<div class="muted">Fare = the higher of the minimum charge and the KM fare. In "Trip KM + Return KM" give the whole trip KM above (garage to drop place) and only the way back here.</div>';
-  grid.parentNode.insertBefore(d,grid.nextSibling);
+  var d=document.createElement("div"); d.id="qbDropBox"; d.className="ratebox"; d.style.display="none"; d.style.margin="8px 0"; d.style.gridColumn="1 / -1"; d.style.minWidth="0"; d.style.maxWidth="100%"; d.style.boxSizing="border-box"; d.style.overflow="hidden";
+  d.innerHTML='<b>'+B("Drop trip charges","ഡ്രോപ്പ് ട്രിപ്പ് ചാർജ്")+'</b><div class="grid">'+
+   '<label>'+B("KM method","KM എങ്ങനെ കണക്കാക്കണം")+'<select id="qbDropMode" style="width:100%;max-width:100%;min-width:0"><option value="oneway">Drop point KM only</option><option value="return">Trip KM + Return KM</option></select></label>'+
+   '<label id="qbRetKmLbl" style="display:none">'+B("Return KM (drop place to garage)","തിരിച്ചുള്ള KM (ഇറക്കിയ സ്ഥലം മുതൽ തിരിച്ചെത്തും വരെ)")+'<input id="qbRetKm" type="number" inputmode="decimal" value="0"></label>'+
+   '<label>'+B("Minimum charge (optional)","ഏറ്റവും കുറഞ്ഞ ചാർജ് (ഓപ്ഷണൽ)")+'<input id="qbMinCharge" type="number" inputmode="decimal" placeholder="e.g. 2000"></label></div>'+
+   '<div class="muted">'+B("Fare = the higher of the minimum charge and the KM fare. In \"Trip KM + Return KM\" give only the KM up to the drop place in Actual KM above, and the way back here.","ചാർജ് = ഏറ്റവും കുറഞ്ഞ ചാർജോ KM ചാർജോ, ഏതാണോ കൂടുതൽ അത്. \"ട്രിപ്പ് KM + തിരിച്ചുള്ള KM\" എടുക്കുമ്പോൾ മുകളിലെ Actual KM-ൽ ഇറക്കിയ സ്ഥലം വരെയുള്ള KM മാത്രം കൊടുക്കുക, തിരിച്ചുള്ളത് ഇവിടെ.")+'</div>';
+  var rl=rt.closest("label");   /* right under the Rate box (2026-12-29); before, after the whole form grid */
+  if(rl&&rl.parentNode===grid) grid.insertBefore(d,rl.nextSibling); else grid.parentNode.insertBefore(d,grid.nextSibling);
   var ty=$("qbType");
   if(ty&&!Array.prototype.some.call(ty.options,function(o){ return o.value==="airport"; })){
    [["airport","Airport Trip"],["station","Railway Station Trip"]].forEach(function(p){
