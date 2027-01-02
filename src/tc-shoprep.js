@@ -2,7 +2,10 @@
    Stock (fish / items / running low, tap an item for price, cost, history, "correct the count"), Expenses, and "Today's account"
    (day and month: sales, cash / UPI, profit, expenses, dead-fish cost, net, the wage (optional, the shop's own rate per full Rs.100 sold),
    Excel of the whole book). Data and sums from window.__tcShop; screens are added to window.__tcShopUi.
-   "Hide profit" (home screen) hides cost, profit and stock value on this phone - for the shop's phone. */
+   "Hide profit" (home screen) hides cost, profit and stock value on this phone - for the shop's phone.
+   2027-01-02 (owner: day and month could be seen, not the year): the Account screen has Day / Month / YEAR; a year shows the same sums for
+   Jan-Dec (◀ ▶ years), expenses by kind, sales MONTH by month (tap a month -> that month), wages due / paid for the year (no 'Wage paid'
+   button there - pay from a day or month). */
 (function(){
  if(window.__tcShopRep) return;
  var SH=window.__tcShop, UI=window.__tcShopUi; if(!SH||!UI) return;
@@ -136,11 +139,12 @@
  function addMonth(m,n){ var y=+m.slice(0,4), k=+m.slice(5,7)-1+n; y+=Math.floor(k/12); k=((k%12)+12)%12; return y+"-"+H.pad(k+1); }
  function monthEnd(m){ var y=+m.slice(0,4), k=+m.slice(5,7); return m+"-"+H.pad(new Date(y,k,0).getDate()); }
  UI.screen("report",function(){
-  var r=V.rep=V.rep||{mode:"day",d:H.today(),m:H.today().slice(0,7)};
-  var simple=UI.simple(), isDay=r.mode==="day", d1=isDay?r.d:r.m+"-01", d2=isDay?r.d:monthEnd(r.m), R=SH.report(d1,d2);
+  var r=V.rep=V.rep||{mode:"day",d:H.today(),m:H.today().slice(0,7)}; if(!r.y) r.y=H.today().slice(0,4);
+  var simple=UI.simple(), isDay=r.mode==="day", isYr=r.mode==="year", d1=isDay?r.d:isYr?r.y+"-01-01":r.m+"-01", d2=isDay?r.d:isYr?(r.y===H.today().slice(0,4)?H.today():r.y+"-12-31"):monthEnd(r.m), R=SH.report(d1,d2);
   var nav=isDay?'<span class="tsChip" onclick="tsRpD(-1)">◀</span><b style="font-size:19px"> '+E(UI.dmy(r.d))+' </b><span class="tsChip" onclick="tsRpD(1)">▶</span>'
+   :isYr?'<span class="tsChip" onclick="tsRpY(-1)">◀</span><b style="font-size:19px"> '+E(r.y)+' </b><span class="tsChip" onclick="tsRpY(1)">▶</span>'
    :'<span class="tsChip" onclick="tsRpM(-1)">◀</span><b style="font-size:19px"> '+E(mname(r.m))+' </b><span class="tsChip" onclick="tsRpM(1)">▶</span>';
-  var h='<div class="tsC" style="text-align:center"><div><span class="tsChip'+(isDay?" on":"")+'" onclick="tsRpMode(\'day\')">'+E(T("ദിവസം","Day"))+'</span><span class="tsChip'+(!isDay?" on":"")+'" onclick="tsRpMode(\'month\')">'+E(T("മാസം","Month"))+'</span></div><div style="margin-top:8px">'+nav+'</div></div>';
+  var h='<div class="tsC" style="text-align:center"><div><span class="tsChip'+(isDay?" on":"")+'" onclick="tsRpMode(\'day\')">'+E(T("ദിവസം","Day"))+'</span><span class="tsChip'+(r.mode==="month"?" on":"")+'" onclick="tsRpMode(\'month\')">'+E(T("മാസം","Month"))+'</span><span class="tsChip'+(isYr?" on":"")+'" onclick="tsRpMode(\'year\')">'+E(T("വർഷം","Year"))+'</span></div><div style="margin-top:8px">'+nav+'</div></div>';
   h+='<div class="tsC"><div class="tsRow"><span>'+E(T("വിൽപ്പന","Sales"))+'</span><span class="tsTot">'+money(R.sales)+'</span></div>'+
    '<div class="tsRow"><span>💵 '+E(T("പണം","Cash"))+'</span><b>'+money(R.cash)+'</b></div><div class="tsRow"><span>📱 UPI</span><b>'+money(R.upi)+'</b></div>'+
    (R.card>0?'<div class="tsRow"><span>💳 '+E(T("കാർഡ്","Card"))+'</span><b>'+money(R.card)+'</b></div>':'')+(R.bank>0?'<div class="tsRow"><span>🏦 '+E(T("ബാങ്ക് ട്രാൻസ്ഫർ","Bank transfer"))+'</span><b>'+money(R.bank)+'</b></div>':'')+
@@ -167,20 +171,20 @@
    var wdef=T("കൂലി","Wage"), SF=R.staff, multi=SF.length>1;
    SF.forEach(function(p){
     h+='<div class="tsC"><b>'+E(p.n||wdef)+'</b>'+
-     (p.sal>0?'<div class="tsRow"><span>'+E(isDay?T("മാസശമ്പളം (ഈ ദിവസത്തെ പങ്ക്)","Monthly salary (share of the day)"):T("മാസശമ്പളം","Monthly salary"))+'</span><b>'+money(p.sal)+'</b></div>':'')+
+     (p.sal>0?'<div class="tsRow"><span>'+E(isDay?T("മാസശമ്പളം (ഈ ദിവസത്തെ പങ്ക്)","Monthly salary (share of the day)"):isYr?T("ശമ്പളം (ഈ വർഷം)","Salary (this year)"):T("മാസശമ്പളം","Monthly salary"))+'</span><b>'+money(p.sal)+'</b></div>':'')+
      (p.own>0?'<div class="tsRow"><span>'+E(p.m==="pf"?T("ഇദ്ദേഹം വിറ്റതിലെ ലാഭം (GST ഒഴികെ)","Profit on what this person sold (without GST)"):T("ഇദ്ദേഹം വിറ്റത് (GST ഒഴികെ)","Sold by this person (without GST)"))+'</span><b>'+money(p.own)+'</b></div>':'')+
      (p.pc>0?'<div class="tsRow"><span>'+E(T("വിൽപ്പനയിൽ നിന്ന് (100 രൂപയ്ക്ക് "+p.pc+(p.m==="pf"?(p.b==="own"?", ഇദ്ദേഹം വിറ്റതിലെ ലാഭത്തിന്":", ഷോപ്പിന്റെ ആകെ ലാഭത്തിന്"):(p.b==="own"?", ഇദ്ദേഹം വിറ്റതിന്":", ഷോപ്പിന്റെ ആകെ വിൽപ്പനയ്ക്ക്"))+", GST ഒഴികെ)","Commission ("+p.pc+" per 100 of "+(p.m==="pf"?(p.b==="own"?"the profit on what this person sold":"all the shop's profit"):(p.b==="own"?"what this person sold":"all the shop's sales"))+", without GST)"))+'</span><b>'+money(p.pct)+'</b></div>':'')+
      (p.cdays>0?'<div class="tsM">🧮 '+E(isDay?T("ഇന്നത്തേത് കടയിൽ എണ്ണിയ പണത്തിന്റെ കണക്കിൽ കൊടുത്തു: "+money(p.camt),"Today's was paid on the counted cash: "+money(p.camt)):T(p.cdays+" ദിവസം കടയിൽ എണ്ണിയ പണത്തിന്റെ കണക്കിൽ കൊടുത്തു: "+money(p.camt)+" (ആ ദിവസങ്ങൾ വീണ്ടും കണക്കാക്കില്ല)",p.cdays+" day(s) paid on the counted cash: "+money(p.camt)+" (those days are not worked out again)"))+'</div>':'')+
-     '<div class="tsRow"><span>'+E(isDay?T("ഇന്നത്തെ കൂലി","Wage for the day"):T("ഈ മാസത്തെ കൂലി","Wage for the month"))+'</span><b>'+money(p.due)+'</b></div>'+
+     '<div class="tsRow"><span>'+E(isDay?T("ഇന്നത്തെ കൂലി","Wage for the day"):isYr?T("ഈ വർഷത്തെ കൂലി","Wage for the year"):T("ഈ മാസത്തെ കൂലി","Wage for the month"))+'</span><b>'+money(p.due)+'</b></div>'+
      (p.paid?'<div class="tsRow"><span>'+E(T("കൊടുത്തത്","Paid"))+'</span><b>'+money(p.paid)+'</b></div>':'')+
-     '<button class="tsBtn" onclick="tsRpWage('+p.left+',\''+String(p.id).replace(/[^\w-]/g,"")+'\')">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+(p.left>0?' · '+money(p.left):'')+'</button></div>';
+     (isYr?(p.left>0?'<div class="tsRow"><span>'+E(T("ബാക്കി","Still to pay"))+'</span><b>'+money(p.left)+'</b></div>':'')+'</div>':'<button class="tsBtn" onclick="tsRpWage('+p.left+',\''+String(p.id).replace(/[^\w-]/g,"")+'\')">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+(p.left>0?' · '+money(p.left):'')+'</button></div>');
    });
    if(!SF.length||R.wageOther>0){
     h+='<div class="tsC"><b>'+E(SF.length?T("മറ്റ് കൂലി (ആർക്കെന്ന് അടയാളപ്പെടുത്താത്തത്)","Other wages (not marked for a person)"):wdef)+'</b>'+
      (R.wageOther>0?'<div class="tsRow"><span>'+E(T("കൊടുത്തത്","Paid"))+'</span><b>'+money(R.wageOther)+'</b></div>':'')+
-     (!SF.length?'<div class="tsM">'+E(T("ജോലിക്കാരെ ചേർക്കാൻ: Settings › കൂലി","Add people: Settings > Wage"))+'</div><button class="tsBtn" onclick="tsRpWage(0,\'\')">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+'</button>':'')+'</div>';
+     (!SF.length&&!isYr?'<div class="tsM">'+E(T("ജോലിക്കാരെ ചേർക്കാൻ: Settings › കൂലി","Add people: Settings > Wage"))+'</div><button class="tsBtn" onclick="tsRpWage(0,\'\')">'+E(T("കൂലി കൊടുത്തു","Wage paid"))+'</button>':'')+'</div>';
    }
-   if(multi) h+='<div class="tsC"><div class="tsRow"><span><b>'+E(isDay?T("ആകെ ഇന്നത്തെ കൂലി","Total wage for the day"):T("ആകെ ഈ മാസത്തെ കൂലി","Total wage for the month"))+'</b></span><b>'+money(R.wage)+'</b></div><div class="tsRow"><span>'+E(T("കൊടുത്തത്","Paid"))+'</span><b>'+money(R.wagePaid)+'</b></div></div>';
+   if(multi) h+='<div class="tsC"><div class="tsRow"><span><b>'+E(isDay?T("ആകെ ഇന്നത്തെ കൂലി","Total wage for the day"):isYr?T("ആകെ ഈ വർഷത്തെ കൂലി","Total wage for the year"):T("ആകെ ഈ മാസത്തെ കൂലി","Total wage for the month"))+'</b></span><b>'+money(R.wage)+'</b></div><div class="tsRow"><span>'+E(T("കൊടുത്തത്","Paid"))+'</span><b>'+money(R.wagePaid)+'</b></div></div>';
   }
   if(isDay){
    var by={}; R.lines.forEach(function(l){ var k=l.r.x.p; (by[k]=by[k]||{n:l.p?l.p.n:"?",q:0,t:0}); by[k].q+=+l.r.x.q||0; by[k].t+=l.tot; });
@@ -199,15 +203,21 @@
    var cats=Object.keys(R.expBy);
    if(cats.length) h+='<div class="tsC"><b>'+E(T("ചെലവ് വിവരം","Expenses by kind"))+'</b>'+cats.map(function(c){ return '<div class="tsRow"><span>'+E(ecName(c))+'</span><b>'+money(R.expBy[c])+'</b></div>'; }).join("")+'</div>';
    var days=Object.keys(R.days).sort();
-   if(days.length) h+='<div class="tsC"><b>'+E(T("ദിവസം തോറും വിൽപ്പന","Sales by day"))+'</b>'+days.map(function(d){ return '<div class="tsRow"><span>'+E(UI.dmy(d))+'</span><b>'+money(R.days[d])+'</b></div>'; }).join("")+'</div>';
-   h+='<div class="tsC"><div class="tsRow"><span>'+E(T("ഈ മാസം വാങ്ങിയത്","Bought this month"))+'</span><b>'+money(R.bought)+'</b></div>'+(simple?'':'<div class="tsRow"><span>'+E(T("ഇപ്പോഴത്തെ സ്റ്റോക്ക് വില","Stock value now"))+'</span><b>'+money(SH.stockValue())+'</b></div>')+'</div>';
+   if(isYr){   /* a year: sales month by month (tap -> that month) */
+    var byM={}; days.forEach(function(d){ var m=d.slice(0,7); byM[m]=(byM[m]||0)+R.days[d]; });
+    var ms=Object.keys(byM).sort();
+    if(ms.length) h+='<div class="tsC"><b>'+E(T("മാസം തോറും വിൽപ്പന","Sales by month"))+'</b><div class="tsM">'+E(T("ഒരു മാസത്തിൽ തൊട്ടാൽ ആ മാസം തുറക്കും","Tap a month to open it"))+'</div>'+ms.map(function(m){ return '<div class="tsRow" onclick="tsRpGoM(\''+m+'\')"><span>'+E(mname(m))+'</span><b>'+money(byM[m])+' ›</b></div>'; }).join("")+'</div>';
+   }else if(days.length) h+='<div class="tsC"><b>'+E(T("ദിവസം തോറും വിൽപ്പന","Sales by day"))+'</b>'+days.map(function(d){ return '<div class="tsRow"><span>'+E(UI.dmy(d))+'</span><b>'+money(R.days[d])+'</b></div>'; }).join("")+'</div>';
+   h+='<div class="tsC"><div class="tsRow"><span>'+E(isYr?T("ഈ വർഷം വാങ്ങിയത്","Bought this year"):T("ഈ മാസം വാങ്ങിയത്","Bought this month"))+'</span><b>'+money(R.bought)+'</b></div>'+(simple?'':'<div class="tsRow"><span>'+E(T("ഇപ്പോഴത്തെ സ്റ്റോക്ക് വില","Stock value now"))+'</span><b>'+money(SH.stockValue())+'</b></div>')+'</div>';
   }
   h+='<button class="tsBtn g" onclick="tsRpXlsx()">📤 '+E(T("Excel (എല്ലാ കണക്കും)","Excel (the whole book)"))+'</button>';
-  if(!isDay&&!simple&&typeof window.tcCaPack==="function") h+='<button class="tsBtn g" onclick="tcCaPack(\''+r.m+'\')">🧾 '+E(T("CA പാക്ക് (ഈ മാസം, GST + ലാഭ-നഷ്ടം + കടം)","CA pack (this month: GST + profit-loss + dues)"))+'</button>';
+  if(!isDay&&!isYr&&!simple&&typeof window.tcCaPack==="function") h+='<button class="tsBtn g" onclick="tcCaPack(\''+r.m+'\')">🧾 '+E(T("CA പാക്ക് (ഈ മാസം, GST + ലാഭ-നഷ്ടം + കടം)","CA pack (this month: GST + profit-loss + dues)"))+'</button>';
   UI.body().innerHTML=h;
  },function(){ return "📊 "+T("കണക്ക്","Account"); });
  window.tsRpMode=function(m){ V.rep.mode=m; UI.render(); };
  window.tsRpD=function(n){ var r=V.rep, d=H.addDays(r.d,n); if(d>H.today()) return; r.d=d; UI.render(); };
+ window.tsRpY=function(n){ var r=V.rep, y=String(+(r.y||H.today().slice(0,4))+n); if(y>H.today().slice(0,4)) return; r.y=y; UI.render(); };
+ window.tsRpGoM=function(m){ var r=V.rep; r.mode="month"; r.m=m; UI.render(); };
  window.tsRpM=function(n){ var r=V.rep, m=addMonth(r.m,n); if(m>H.today().slice(0,7)) return; r.m=m; UI.render(); };
  /* Wage paid. "On the counted cash" (owner 2026-11-28): many shops give the share-of-sales wage on the cash counted in the drawer, which is a little
     more or less than the book; with the switch on, the amount (worked out from the counted cash, can be changed) is saved with st:1 and IS that person's
