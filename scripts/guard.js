@@ -938,7 +938,6 @@ const MARKERS = [
   ["functions/api/ai.js", "r.text = tidy(r.text, lang)", "AI answers: modern Malayalam chillu letters, dates DD-MM-YYYY"],
   ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
   ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
-  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261223a", "tc-regdocs loads the new tc-shopui.js"],
   ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
   ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20261214a", "tc-regdocs loads the new tc-shoprep.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
@@ -977,6 +976,11 @@ const MARKERS = [
   ["src/tc-regdocs.js", "/src/tc-livetrip.js?v=20261229a", "tc-regdocs loads the new tc-livetrip.js"],
   ["src/tc-tipbill.js", "Total received from customer", "Bill print / image / PDF / Billing page: Tip received + Total received from customer when the trip has a tip"],
   ["src/tc-regdocs.js", "/src/tc-tipbill.js?v=20261229a", "tc-regdocs loads tc-tipbill.js"],
+  ["src/tc-shopui.js", "window.tsSaReopen=", "Shop sale: a saved sale reopens in the Sale screen to add more items (same bill)"],
+  ["src/tc-shopui.js", "if(s.re) (s.reIds||[]).forEach(function(id){ SH.cancel(id); });", "Shop sale: reopened sale - new lines written first, then the old ones cancelled"],
+  ["src/tc-shopday.js", "tsSaReopen(", "Edit sale sheet: Add more items to this sale button"],
+  ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261229a", "tc-regdocs loads the new tc-shopui.js"],
+  ["src/tc-regdocs.js", "/src/tc-shopday.js?v=20261229a", "tc-regdocs loads the new tc-shopday.js"],
 ];
 
 /* ---------- helpers ---------- */
