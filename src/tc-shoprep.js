@@ -5,7 +5,11 @@
    "Hide profit" (home screen) hides cost, profit and stock value on this phone - for the shop's phone.
    2027-01-02 (owner: day and month could be seen, not the year): the Account screen has Day / Month / YEAR; a year shows the same sums for
    Jan-Dec (◀ ▶ years), expenses by kind, sales MONTH by month (tap a month -> that month), wages due / paid for the year (no 'Wage paid'
-   button there - pay from a day or month). */
+   button there - pay from a day or month).
+   2027-01-02 (owner: the shop's old accounts are in Khata Book - money he put in from his pocket and an old minus balance): "Shop balance"
+   card (owner phone, not 'Hide profit') = Previous balance (records k 'o' t 'ob', a signed, n - the balance BEFORE that day) + money that
+   came in (sales except credit, credit received, owner's own money put in) - money that went out (purchases paid now, supplier payments,
+   expenses incl. wages, owner's money taken back), up to the end of the chosen day / month / year. Previous balance is not sales, expense or profit. */
 (function(){
  if(window.__tcShopRep) return;
  var SH=window.__tcShop, UI=window.__tcShopUi; if(!SH||!UI) return;
@@ -211,11 +215,63 @@
    h+='<div class="tsC"><div class="tsRow"><span>'+E(isYr?T("ഈ വർഷം വാങ്ങിയത്","Bought this year"):T("ഈ മാസം വാങ്ങിയത്","Bought this month"))+'</span><b>'+money(R.bought)+'</b></div>'+(simple?'':'<div class="tsRow"><span>'+E(T("ഇപ്പോഴത്തെ സ്റ്റോക്ക് വില","Stock value now"))+'</span><b>'+money(SH.stockValue())+'</b></div>')+'</div>';
   }
   h+='<button class="tsBtn g" onclick="tsRpXlsx()">📤 '+E(T("Excel (എല്ലാ കണക്കും)","Excel (the whole book)"))+'</button>';
+  if(!simple) h+=balCard(d2);
   if(!isDay&&!isYr&&!simple&&typeof window.tcCaPack==="function") h+='<button class="tsBtn g" onclick="tcCaPack(\''+r.m+'\')">🧾 '+E(T("CA പാക്ക് (ഈ മാസം, GST + ലാഭ-നഷ്ടം + കടം)","CA pack (this month: GST + profit-loss + dues)"))+'</button>';
   UI.body().innerHTML=h;
  },function(){ return "📊 "+T("കണക്ക്","Account"); });
  window.tsRpMode=function(m){ V.rep.mode=m; UI.render(); };
  window.tsRpD=function(n){ var r=V.rep, d=H.addDays(r.d,n); if(d>H.today()) return; r.d=d; UI.render(); };
+ /* ---------- shop balance (cash-book style) up to a day ---------- */
+ function shopBal(day){
+  var o={ob:0,inn:0,out:0,obs:[],all:0};
+  SH.calc().live.forEach(function(r){
+   var x=r.x||{}; if(r.k==="o"&&x.t==="ob"){ o.all++; if(r.d<=day){ o.ob+=(+x.a||0); o.obs.push(r); } return; }
+   if(r.d>day) return;
+   if(r.k==="s"){ var tot=(+x.q||0)*(+x.pr||0); o.inn+=tot-(SH.pay(x,tot).K||0); }
+   else if(r.k==="b") o.out+=SH.bAmt(x)-(+x.cr||0);
+   else if(r.k==="e") o.out+=(+x.a||0);
+   else if(r.k==="o"&&x.t==="rc") o.inn+=(+x.a||0);
+   else if(r.k==="o"&&x.t==="sp") o.out+=(+x.a||0);
+   else if(r.k==="o"&&x.t==="ow"){ if(+x.dir<0) o.out+=(+x.a||0); else o.inn+=(+x.a||0); }
+  });
+  o.bal=H.r2?H.r2(o.ob+o.inn-o.out):Math.round((o.ob+o.inn-o.out)*100)/100; return o;
+ }
+ function balCard(day){
+  var b=shopBal(day), isNow=day>=H.today();
+  var h='<div class="tsC"><div class="tsRow"><span><b>🏪 '+E(isNow?T("കടയിലെ ആകെ ബാക്കി (ഇതുവരെ)","Shop balance (till now)"):T("കടയിലെ ആകെ ബാക്കി ("+UI.dmy(day)+" വരെ)","Shop balance (till "+UI.dmy(day)+")"))+'</b></span><b style="font-size:18px;color:'+(b.bal<0?'#a12d2d':'#1c6b2c')+'">'+money(b.bal)+'</b></div>'+
+   (b.obs.length?b.obs.map(function(r){ return '<div class="tsRow" onclick="tsObOpen(\''+r.id+'\')" style="background:#fff7e8;border:1px dashed #d9a441;border-radius:8px;padding:5px 8px"><span>📖 '+E(T("മുൻ ബാലൻസ്","Previous balance"))+(r.x.n?' <span class="tsM">('+E(r.x.n)+')</span>':'')+' ✏</span><b style="color:'+(+r.x.a<0?'#a12d2d':'#1c6b2c')+'">'+money(+r.x.a)+'</b></div>'; }).join("")
+    :'<div onclick="tsObOpen(\'\')" style="cursor:pointer;color:#2f6f7d;border:1px dashed #9cc3cc;border-radius:8px;padding:5px 8px;font-size:13px">➕ '+E(b.all?T("ഒരു മുൻ ബാലൻസ് പിന്നീടുള്ള തീയതി മുതലാണ് - മറ്റൊന്ന് ചേർക്കാൻ തൊടുക","A previous balance counts from a later date - tap to add another"):T("മുൻ ബാലൻസ് ചേർക്കുക (ഈ ആപ്പിന് മുമ്പുള്ളത്, ഉദാ: ഖാത്ത ബുക്ക്)","Add the previous balance (from before this app, e.g. Khata Book)"))+'</div>')+
+   '<div class="tsRow"><span>+ '+E(T("പണമായി വന്നത്","Money came in"))+'</span><b style="color:#1c6b2c">'+money(b.inn)+'</b></div>'+
+   '<div class="tsRow"><span>− '+E(T("പണമായി പോയത്","Money went out"))+'</span><b style="color:#a12d2d">'+money(b.out)+'</b></div>'+
+   '<div class="tsM">'+E(T("വന്നത് = വിൽപ്പന (കടം ഒഴികെ) + കടം തിരികെ കിട്ടിയത് + ഉടമ ഇട്ട പണം. പോയത് = വാങ്ങിയതിന് കൊടുത്തത് + സപ്ലയർക്ക് കൊടുത്തത് + ചെലവുകൾ (കൂലി ഉൾപ്പെടെ) + ഉടമ തിരികെ എടുത്തത്.","Came in = sales (not credit) + credit received + owner's money put in. Went out = paid for purchases + paid to suppliers + expenses (wages too) + owner's money taken back."))+'</div></div>';
+  return h;
+ }
+ window.tsObOpen=function(id){
+  var r=null; if(id) SH.calc().live.forEach(function(x){ if(x.id===id) r=x; });
+  var neg=r?(+r.x.a<0):true, first=H.today(); SH.calc().live.forEach(function(x){ if(x.k!=="p"&&x.d&&x.d<first&&!(x.k==="o"&&x.x&&x.x.t==="ob")) first=x.d; });
+  UI.sheet('<h3 style="margin:0">'+E(T("മുൻ ബാലൻസ്","Previous balance"))+'</h3><div class="tsM" style="margin:4px 0 8px">'+E(T("ഈ ആപ്പ് തുടങ്ങുന്നതിന് മുമ്പുള്ള കടയിലെ ബാലൻസ് (ഉദാ: ഖാത്ത ബുക്കിലേത്). താഴെയുള്ള തീയതി മുതൽ 'കടയിലെ ആകെ ബാക്കി'യിൽ ചേരും - വിൽപ്പനയോ ചെലവോ ലാഭമോ ആയി കൂട്ടില്ല.","The shop's balance from before this app (e.g. from Khata Book). It is added to the Shop balance from the date below - it is not sales, expense or profit."))+'</div>'+
+   '<div id="obSg"><span class="tsChip'+(neg?" on":"")+'" onclick="tsObSign(\'-\')">➖ '+E(T("മൈനസ് (കുറവ് / കടം)","Minus (short / owed)"))+'</span><span class="tsChip'+(!neg?" on":"")+'" onclick="tsObSign(\'+\')">➕ '+E(T("പ്ലസ് (കയ്യിൽ)","Plus (in hand)"))+'</span></div><input type="hidden" id="obNeg" value="'+(neg?"1":"0")+'">'+
+   '<label>'+E(T("തുക","Amount"))+'</label><input id="obA" type="number" inputmode="decimal" value="'+(r?Math.abs(+r.x.a):"")+'">'+
+   '<label>'+E(T("ഈ തീയതിക്ക് മുമ്പുള്ള ബാലൻസ്","Balance before this date"))+'</label><input id="obD" type="date" value="'+E(r?r.d:first)+'">'+
+   '<label>'+E(T("കുറിപ്പ് (ഓപ്ഷണൽ)","Note (optional)"))+'</label><input id="obN" maxlength="80" value="'+E(r&&r.x.n||"")+'" placeholder="'+E(T("ഉദാ: ഖാത്ത ബുക്കിലെ ബാലൻസ്","e.g. Khata Book balance"))+'">'+
+   '<button class="tsBtn" onclick="tsObSave(\''+(r?r.id:"")+'\')">'+E(T("സേവ് ചെയ്യുക","Save"))+'</button>'+
+   (r?'<button class="tsBtn g" style="color:#a12d2d" onclick="tsObDel(\''+r.id+'\')">'+E(T("ഡിലീറ്റ്","Delete"))+'</button>':'')+
+   '<button class="tsBtn g" onclick="tsCloseSheet()">'+E(T("വേണ്ട","Cancel"))+'</button>');
+ };
+ window.tsObSign=function(v){ var n=document.getElementById("obNeg"); if(n) n.value=v==="-"?"1":"0"; var cs=document.querySelectorAll("#obSg .tsChip"); if(cs.length===2){ cs[0].classList.toggle("on",v==="-"); cs[1].classList.toggle("on",v!=="-"); } };
+ window.tsObSave=function(id){
+  var a=parseFloat((document.getElementById("obA")||{}).value), d=(document.getElementById("obD")||{}).value||"", n=String((document.getElementById("obN")||{}).value||"").replace(/\s+/g," ").trim().slice(0,80), neg=(document.getElementById("obNeg")||{}).value==="1";
+  if(!(a>0)||a>=1e9){ say(T("തുക നൽകുക","Enter the amount")); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d>H.today()){ say(T("തീയതി നോക്കുക","Check the date")); return; }
+  var x={t:"ob",a:Math.round((neg?-a:a)*100)/100}; if(n) x.n=n;
+  if(!SH.add("o",x,d)) return;   /* the new one first, then the old one goes (append + cancel) */
+  if(id) SH.cancel(id);
+  tsCloseSheet(); say(T("മുൻ ബാലൻസ് സേവ് ചെയ്തു","Previous balance saved")); UI.render();
+ };
+ window.tsObDel=function(id){
+  if(!confirm(T("ഈ മുൻ ബാലൻസ് ഡിലീറ്റ് ചെയ്യട്ടേ?","Delete this previous balance?"))) return;
+  SH.cancel(id); tsCloseSheet(); UI.render();
+ };
  window.tsRpY=function(n){ var r=V.rep, y=String(+(r.y||H.today().slice(0,4))+n); if(y>H.today().slice(0,4)) return; r.y=y; UI.render(); };
  window.tsRpGoM=function(m){ var r=V.rep; r.mode="month"; r.m=m; UI.render(); };
  window.tsRpM=function(n){ var r=V.rep, m=addMonth(r.m,n); if(m>H.today().slice(0,7)) return; r.m=m; UI.render(); };
