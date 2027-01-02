@@ -11,7 +11,11 @@
      money  : {t:'in'|'out', a, n: description}
      loans  : {ph: mobile (optional, 2026-10-30), t:'g' lent | 'bk' got back | 't' borrowed | 'rp' repaid, p: person, a, n}     balance of a person = lent + repaid - gotBack - borrowed  (+ = he owes me)
      A deleted record stays as {del:1} so that restoring an old backup never brings it back.
-   Own full-screen layer #tcPers (history state {tcPers:1}); opened from Menu (all roles) and from the customer home page (a card). */
+   Own full-screen layer #tcPers (history state {tcPers:1}); opened from Menu (all roles) and from the customer home page (a card).
+   2027-01-02 (owner: accounts from before the app are in Khata Book; day and month could be seen, not the year): Income & expense has
+   Day / Month / YEAR, and a running "Balance till now" = Previous balance (persOpen: {id,u,d,a signed,n} - the balance BEFORE day d,
+   e.g. from Khata Book; part of every backup like the other lists) + all income - all expenses up to that day / month end / year end.
+   The previous balance is never income or expense. */
 (function(){
  if(window.__tcPers) return;
  var P=window.__tcPers={};
@@ -19,7 +23,7 @@
  var E=function(v){ return typeof esc==="function"?esc(v):String(v==null?"":v).replace(/[&<>"']/g,function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); };
  var $=function(id){ return document.getElementById(id); };
  var say=function(m){ try{ toast(m); }catch(e){ alert(m); } };
- var K={m:"persMoney",l:"persLoans",g:"persGifts",c:"persChits",cp:"persChitPay"};
+ var K={m:"persMoney",l:"persLoans",g:"persGifts",c:"persChits",cp:"persChitPay",ob:"persOpen"};
  var S={open:false,screen:"home",params:{},mon:""}, SC={}, UP={money:"home",loans:"home",person:"loans",backup:"home",gifts:"home",gperson:"gifts",gevents:"gifts",gevent:"gevents",chits:"home",chit:"chits"};
  var TITLE={home:["My Accounts","എന്റെ കണക്കുകൾ"],money:["Income & expense","വരവ് ചെലവ്"],loans:["Loans","കടം"],person:["",""],backup:["Backup & export","ബാക്കപ്പ് / എക്സ്പോർട്ട്"],
   gifts:["Ceremony covers","ചടങ്ങ് കവർ"],chits:["Chitty / Kuri","ചിട്ടി / കുറി"],chit:["",""],gperson:["",""],gevents:["By ceremony","ചടങ്ങ് തിരിച്ച്"],gevent:["",""]};
@@ -202,10 +206,33 @@
  function mrow(r){
   return '<div class="tpRow" '+oc("tpMEdit",r.id)+'><div style="min-width:0"><b>'+E(r.n||(r.t==="in"?B("Income","വരവ്"):B("Expense","ചെലവ്")))+'</b></div><b class="'+(r.t==="in"?"tpIn":"tpOut")+'">'+(r.t==="in"?"+":"-")+mny(r.a)+'</b></div>';
  }
+ /* running balance: previous balances (date <= day) + income - expense up to the day */
+ function obList(){ return mine(K.ob); }
+ function runBal(day){ var b=0; obList().forEach(function(o){ if(o.d<=day) b+=(+o.a||0); }); mine(K.m).forEach(function(r){ if(r.d<=day){ if(r.t==="in") b+=(+r.a||0); else b-=(+r.a||0); } }); return r2(b); }
+ function balCard(day,label){
+  var b=runBal(day), obs=obList().filter(function(o){ return o.d<=day; }), all=obList();
+  return '<div class="tpC"><div class="tpRow" style="border:0"><b>'+E(label)+'</b><b class="'+(b<0?"tpOut":"tpIn")+'" style="font-size:18px">'+mny(b)+'</b></div>'+
+   '<div class="tpM">'+E(B("= previous balance + all income - all expenses up to here","= മുൻ ബാലൻസ് + ഇതുവരെയുള്ള എല്ലാ വരവും - എല്ലാ ചെലവും"))+'</div>'+
+   (obs.length?obs.map(function(o){ return '<div class="tpRow" '+oc("tpObEdit",o.id)+' style="background:#fff7e8;border:1px dashed #d9a441;border-radius:8px;padding:5px 8px;margin-top:6px"><span>📖 '+E(B("Of this, previous balance","ഇതിൽ മുൻ ബാലൻസ്"))+(o.n?' <span class="tpM">('+E(o.n)+')</span>':'')+' ✏</span><b class="'+(o.a<0?"tpOut":"tpIn")+'">'+mny(o.a)+'</b></div>'; }).join("")
+    :'<div onclick="tpObEdit(\'\')" style="cursor:pointer;color:#2f6f7d;border:1px dashed #9cc3cc;border-radius:8px;padding:5px 8px;margin-top:6px;font-size:13px">➕ '+E(all.length?B("A previous balance counts from a later date - tap to add another","ഒരു മുൻ ബാലൻസ് പിന്നീടുള്ള തീയതി മുതലാണ് - മറ്റൊന്ന് ചേർക്കാൻ തൊടുക"):B("Add the previous balance (from before this app, e.g. Khata Book)","മുൻ ബാലൻസ് ചേർക്കുക (ഈ ആപ്പിന് മുമ്പുള്ളത്, ഉദാ: ഖാത്ത ബുക്ക്)"))+'</div>')+'</div>';
+ }
+ function monEnd(m){ var y=+m.slice(0,4), k=+m.slice(5,7); return m+"-"+pad(new Date(y,k,0).getDate()); }
  SC.money=function(){
   if(!S.mm) S.mm="d"; if(!S.day) S.day=today();
+  if(S.mm==="y"){   /* a year: totals, months (tap -> that month), balance at the year end (or today) */
+   var y=S.yr||(S.yr=today().slice(0,4)), ally=mine(K.m).filter(function(r){ return String(r.d).slice(0,4)===y; }), ty=sums(ally), byM={};
+   ally.forEach(function(r){ var m=monthKey(r.d), o=byM[m]||(byM[m]=[0,0]); if(r.t==="in") o[0]+=r.a; else o[1]+=r.a; });
+   var ms=Object.keys(byM).sort().reverse(), endD=(y===today().slice(0,4))?today():y+"-12-31";
+   $("tpBody").innerHTML='<div>'+chip(false,"tpMMode('d')",B("Day","ദിവസം"))+chip(false,"tpMMode('m')",B("Month","മാസം"))+chip(true,"tpMMode('y')",B("Year","വർഷം"))+'</div>'+
+    '<div class="tpC" style="display:flex;align-items:center;justify-content:space-between"><button class="tpBtn g s" onclick="tpYr(-1)">◀</button><b>'+E(y)+'</b><button class="tpBtn g s" onclick="tpYr(1)">▶</button></div>'+
+    '<div class="tpC"><div class="tpG2"><div><div class="tpM">'+E(B("Income","വരവ്"))+'</div><div class="tpBig tpIn">'+mny(ty[0])+'</div></div><div><div class="tpM">'+E(B("Expense","ചെലവ്"))+'</div><div class="tpBig tpOut">'+mny(ty[1])+'</div></div></div>'+
+    '<div class="tpM" style="margin-top:6px">'+E(B("Balance of the year","വർഷത്തെ ബാക്കി"))+': <b>'+mny(ty[0]-ty[1])+'</b></div></div>'+
+    balCard(endD,y===today().slice(0,4)?B("Balance till now","ഇതുവരെയുള്ള ആകെ ബാക്കി"):B("Balance at the year end","വർഷാവസാനത്തെ ആകെ ബാക്കി"))+
+    '<div class="tpC" style="padding:4px 14px">'+(ms.length?ms.map(function(m){ var o=byM[m]; return '<div class="tpRow" '+oc("tpYrMon",m)+'><b>'+E(monthLabel(m))+'</b><span class="tpM"><span class="tpIn">+'+mny(o[0])+'</span> · <span class="tpOut">-'+mny(o[1])+'</span> ›</span></div>'; }).join(""):'<div class="tpM" style="text-align:center;padding:16px 0">'+E(B("Nothing this year","ഈ വർഷം ഒന്നുമില്ല"))+'</div>')+'</div>';
+   return;
+  }
   var mon=S.mm==="d"?S.day.slice(0,7):(S.mon||(S.mon=today().slice(0,7))), all=mine(K.m), LM=all.filter(function(r){ return monthKey(r.d)===mon; }), m=sums(LM), h;
-  var modes='<div>'+chip(S.mm==="d","tpMMode('d')",B("Day","ദിവസം"))+chip(S.mm==="m","tpMMode('m')",B("Month","മാസം"))+'</div>';
+  var modes='<div>'+chip(S.mm==="d","tpMMode('d')",B("Day","ദിവസം"))+chip(S.mm==="m","tpMMode('m')",B("Month","മാസം"))+chip(false,"tpMMode('y')",B("Year","വർഷം"))+'</div>';
   if(S.mm==="d"){
    var LD=srt(all.filter(function(r){ return r.d===S.day; })), dd=sums(LD);
    h='<div class="tpC" style="display:flex;align-items:center;gap:8px"><button class="tpBtn g s" style="margin:0" onclick="tpDayMove(-1)">◀</button>'+
@@ -213,6 +240,7 @@
     (S.day!==today()?'<button class="tpBtn g s" style="margin:0 0 6px" onclick="tpDayPick(\''+today()+'\')">'+E(B("Today","ഇന്ന്"))+'</button>':"")+
     '<div class="tpC"><div class="tpG2"><div><div class="tpM">'+E(B("Income","വരവ്"))+'</div><div class="tpBig tpIn">'+mny(dd[0])+'</div></div><div><div class="tpM">'+E(B("Expense","ചെലവ്"))+'</div><div class="tpBig tpOut">'+mny(dd[1])+'</div></div></div>'+
     '<div class="tpM" style="margin-top:6px">'+E(B("Balance of the day","ദിവസത്തെ ബാക്കി"))+': <b>'+mny(dd[0]-dd[1])+'</b></div></div>'+
+    balCard(S.day,S.day===today()?B("Balance till now","ഇതുവരെയുള്ള ആകെ ബാക്കി"):B("Balance at the day end","ദിവസാവസാനത്തെ ആകെ ബാക്കി"))+
     '<div class="tpG2"><button class="tpBtn in" onclick="tpMAdd(\'in\')">➕ '+E(B("Income","വരവ്"))+'</button><button class="tpBtn out" onclick="tpMAdd(\'out\')">➕ '+E(B("Expense","ചെലവ്"))+'</button></div>'+
     '<div class="tpC" style="padding:4px 14px">'+(LD.length?LD.map(mrow).join(""):'<div class="tpM" style="text-align:center;padding:16px 0">'+E(B("Nothing on this day","ഈ ദിവസം ഒന്നുമില്ല"))+'</div>')+'</div>'+
     '<div class="tpM" style="text-align:center">'+E(monthLabel(mon))+': '+E(B("income ","വരവ് "))+mny(m[0])+' · '+E(B("expense ","ചെലവ് "))+mny(m[1])+'</div>';
@@ -222,6 +250,7 @@
    h='<div class="tpC" style="display:flex;align-items:center;justify-content:space-between"><button class="tpBtn g s" onclick="tpMon(-1)">◀</button><b>'+E(monthLabel(mon))+'</b><button class="tpBtn g s" onclick="tpMon(1)">▶</button></div>'+
     '<div class="tpC"><div class="tpG2"><div><div class="tpM">'+E(B("Income","വരവ്"))+'</div><div class="tpBig tpIn">'+mny(m[0])+'</div></div><div><div class="tpM">'+E(B("Expense","ചെലവ്"))+'</div><div class="tpBig tpOut">'+mny(m[1])+'</div></div></div>'+
     '<div class="tpM" style="margin-top:6px">'+E(B("Balance","ബാക്കി"))+': <b>'+mny(m[0]-m[1])+'</b></div></div>'+
+    balCard(mon===today().slice(0,7)?today():monEnd(mon),mon===today().slice(0,7)?B("Balance till now","ഇതുവരെയുള്ള ആകെ ബാക്കി"):B("Balance at the month end","മാസാവസാനത്തെ ആകെ ബാക്കി"))+
     (keys.length?keys.map(function(d){
       var ds=sums(days[d]);
       return '<div class="tpC" style="padding:6px 14px"><div class="tpRow" style="border-bottom:2px solid #dce9ef" '+oc("tpDayOpen",d)+'><b>'+E(dmy(d))+'</b><span class="tpM"><span class="tpIn">+'+mny(ds[0])+'</span> · <span class="tpOut">-'+mny(ds[1])+'</span> ›</span></div>'+srt(days[d]).map(mrow).join("")+'</div>';
@@ -240,6 +269,31 @@
    '<button class="tpBtn g" onclick="tpCloseSheet()">'+E(B("Cancel","വേണ്ട"))+'</button>');
   setTimeout(function(){ var e=$("tpA"); if(e&&!r) e.focus(); },60);
  }
+ window.tpYr=function(n){ var y=String(+(S.yr||today().slice(0,4))+n); if(y>today().slice(0,4)) return; S.yr=y; refresh(); };
+ window.tpYrMon=function(m){ S.mm="m"; S.mon=m; refresh(); };
+ /* previous balance sheet */
+ window.tpObEdit=function(id){
+  var o=id?rec(K.ob,id):null, neg=o?(+o.a<0):true;
+  var first=mine(K.m).map(function(r){ return r.d; }).filter(Boolean).sort()[0]||today();
+  sheet('<h3>'+E(B("Previous balance","മുൻ ബാലൻസ്"))+'</h3><div class="tpM" style="margin-bottom:6px">'+E(B("The balance from before you started this app (e.g. from Khata Book). It is added to the total balance from the date below - it is not income or expense.","ഈ ആപ്പ് തുടങ്ങുന്നതിന് മുമ്പുള്ള ബാലൻസ് (ഉദാ: ഖാത്ത ബുക്കിലേത്). താഴെയുള്ള തീയതി മുതൽ ആകെ ബാക്കിയിൽ ചേരും - വരവോ ചെലവോ ആയി കൂട്ടില്ല."))+'</div>'+
+   '<div class="tpG2" id="tpObSg">'+chip(neg,"tpObSign('-')","➖ "+B("Minus (short / owed)","മൈനസ് (കുറവ് / കടം)"))+chip(!neg,"tpObSign('+')","➕ "+B("Plus (in hand)","പ്ലസ് (കയ്യിൽ)"))+'</div><input type="hidden" id="tpObNeg" value="'+(neg?"1":"0")+'">'+
+   fld("tpObA",B("Amount (₹)","തുക (₹)"),"number",o?Math.abs(+o.a):"",'inputmode="decimal" min="0" step="any"')+
+   fld("tpObD",B("Balance before this date","ഈ തീയതിക്ക് മുമ്പുള്ള ബാലൻസ്"),"date",o?o.d:first)+
+   fld("tpObN",B("Note (optional)","കുറിപ്പ് (ഓപ്ഷണൽ)"),"text",o?o.n:"",'maxlength="80" placeholder="'+E(B("e.g. Khata Book balance","ഉദാ: ഖാത്ത ബുക്കിലെ ബാലൻസ്"))+'"')+
+   '<button class="tpBtn" onclick="tpObSave(\''+(o?o.id:"")+'\')">'+E(B("Save","സേവ് ചെയ്യുക"))+'</button>'+
+   (o?'<button class="tpBtn r" onclick="tpDel(\''+K.ob+'\',\''+o.id+'\')">'+E(B("Delete","ഡിലീറ്റ്"))+'</button>':"")+
+   '<button class="tpBtn g" onclick="tpCloseSheet()">'+E(B("Cancel","വേണ്ട"))+'</button>');
+ };
+ window.tpObSign=function(v){ var n=$("tpObNeg"); if(n) n.value=v==="-"?"1":"0"; var cs=document.querySelectorAll("#tpObSg .tpChip"); if(cs.length===2){ cs[0].classList.toggle("on",v==="-"); cs[1].classList.toggle("on",v!=="-"); } };
+ window.tpObSave=function(id){
+  var a=num(val("tpObA")), d=val("tpObD")||today(), n=cap(val("tpObN"),80), neg=val("tpObNeg")==="1";
+  if(!(a>0)||a>=1e9){ say(B("Enter the amount","തുക നൽകുക")); return; }
+  if(!okDate(d)){ say(B("Check the date","തീയതി നോക്കുക")); return; }
+  var sa=r2(neg?-a:a);
+  if(id){ var o=rec(K.ob,id); if(!o) return; o.a=sa; o.d=d; o.n=n; touch(o); }
+  else put(K.ob,{d:d,a:sa,n:n});
+  closeSheet(); refresh(); say(B("Previous balance saved","മുൻ ബാലൻസ് സേവ് ചെയ്തു"));
+ };
  window.tpMAdd=function(t){ moneySheet(null,t); };
  window.tpMEdit=function(id){ var r=rec(K.m,id); if(r) moneySheet(r); };
  window.tpMSave=function(id,t){
