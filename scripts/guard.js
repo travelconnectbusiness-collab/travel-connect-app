@@ -939,7 +939,7 @@ const MARKERS = [
   ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
   ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
   ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
-  ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20270102a", "tc-regdocs loads the new tc-shoprep.js"],
+  ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20270102b", "tc-regdocs loads the new tc-shoprep.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
   ["src/tc-ltloc.js", "window.tcLtLocCap=", "Take my location: its exact GPS point is handed to the road km"],
   ["src/tc-ltextra.js", "dp.gps=true", "Road km from the last point uses the GPS point (not the village name) after Take my location"],
@@ -986,6 +986,12 @@ const MARKERS = [
   ["src/tc-accbook.js", "\"accVehicles\",\"accEntries\",\"accOpening\"", "Cloud Backup includes the previous balances"],
   ["src/tc-daybook.js", "op.net+=ob.sum", "Day Book opening balance includes the previous balance"],
   ["src/tc-shoprep.js", "window.tsRpY=", "Shop Account screen: Year mode"],
+  ["src/tc-shoprep.js", "function shopBal(", "Shop balance card: previous balance + money in - money out"],
+  ["src/tc-shoprep.js", "window.tsObSave=", "Shop previous balance (k o, t ob)"],
+  ["src/tc-pers.js", "ob:\"persOpen\"", "My Accounts: previous balance list (in every backup)"],
+  ["src/tc-pers.js", "function runBal(", "My Accounts: balance till now / month end / year end"],
+  ["src/tc-pers.js", "window.tpYr=", "My Accounts: Year mode"],
+  ["src/tc-regdocs.js", "/src/tc-pers.js?v=20270102a", "tc-regdocs loads the new tc-pers.js"],
 ];
 
 /* ---------- helpers ---------- */
