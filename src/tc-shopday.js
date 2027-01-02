@@ -104,7 +104,9 @@
  window.tsDyAdd=function(kind){ setFrom(V.d); openScreen(kind); };
  window.tsDyBack=function(){ openScreen("day"); };
 
- /* ---------- a sale bill ---------- */
+ /* ---------- a sale bill ----------
+    2026-12-29: the Edit sale sheet has "➕ Add more items to this sale" right under its heading -> tsSaReopen (tc-shopui.js) opens the
+    Sale screen with this sale's items, payment, seller, date, customer and note; Save keeps it one bill (same x.g). */
  function saleGroup(key){
   var M=SH.calc(), recs=M.live.filter(function(r){ return r.k==="s"&&(r.x.g||r.id)===key; });
   return recs.length?{key:key,recs:recs,P:M.P,dk:recs.some(function(r){ return r.x.dk; })}:null;
@@ -139,7 +141,8 @@
   UI.payInit("dy",{pm:V.pm,split:!!x0.sp,sp:sp0,cu:x0.cu||"",cuId:"dyCu",tot:g.recs.reduce(function(a,r){ return a+(+r.x.q||0)*(+r.x.pr||0); },0)});
   var lines=g.recs.map(function(r,i){ var p=g.P[r.x.p], q0=+r.x.q||0, rate=+r.x.rp||+r.x.pr||0, tt=r2(q0*(+r.x.pr||0));
    return '<div style="margin-top:8px"><b>'+E(p?p.n:"?")+'</b><div class="tsG"><div><label>'+E(T("എണ്ണം","Quantity")+(p&&p.u?" ("+p.u+")":""))+'</label><input id="dyQ'+i+'" type="number" inputmode="decimal" value="'+E(r.x.q)+'" oninput="tsDyCalc('+i+',\'q\')"></div><div><label>'+E(T("വില ","Price ")+"("+UI.perTxt(p&&p.u||"")+")")+'</label><input id="dyP'+i+'" type="number" inputmode="decimal" value="'+E(rate)+'" oninput="tsDyCalc('+i+',\'p\')"></div></div><label>'+E(T("ആകെ തുക","Total"))+'</label><input id="dyT'+i+'" type="number" inputmode="decimal" value="'+E(tt)+'" data-t0="'+E(tt)+'" oninput="tsDyCalc('+i+',\'t\')"></div>'; }).join("");
-  UI.sheet('<h3 style="margin:0">✏ '+E(T("വിൽപ്പന തിരുത്തുക","Edit sale"))+'</h3><div class="tsM">'+E(T("ഒരു സാധനം ഒഴിവാക്കാൻ എണ്ണം 0 ആക്കുക","Set the quantity to 0 to remove an item"))+'</div>'+lines+
+  UI.sheet('<h3 style="margin:0">✏ '+E(T("വിൽപ്പന തിരുത്തുക","Edit sale"))+'</h3><div class="tsM">'+E(T("ഒരു സാധനം ഒഴിവാക്കാൻ എണ്ണം 0 ആക്കുക","Set the quantity to 0 to remove an item"))+'</div>'+
+   (typeof window.tsSaReopen==="function"?'<button class="tsBtn g" style="border:2px solid #8a4b00;color:#8a4b00;margin-top:6px" onclick="tsSaReopen(\''+enc(key)+'\')">➕ '+E(T("ഈ ബില്ലിൽ കൂടുതൽ സാധനങ്ങൾ ചേർക്കുക","Add more items to this sale"))+'</button>':'')+lines+
    '<div style="margin-top:8px">'+UI.payHtml("dy")+'</div>'+UI.sellerChips("dySb",V.sb,"tsDySb")+
    UI.dateRow("dyDt",g.recs[0].d)+
    '<label>'+E(T("കസ്റ്റമറുടെ പേര്","Customer name"))+'</label><input id="dyCn" list="dyCnL" maxlength="40" value="'+E(x0.cn||"")+'" onchange="tsCustFill(\'dyCn\',\'dyCm\')"><datalist id="dyCnL">'+UI.custOpts()+'</datalist>'+
