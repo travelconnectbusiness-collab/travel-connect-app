@@ -939,7 +939,7 @@ const MARKERS = [
   ["src/tc-shopui.js", "function saTop(", "Shop sale: after Add the keyboard closes and Total / payment / Save come up"],
   ["src/tc-shopui.js", "id=\"saTotRow\"", "Shop sale: the Total row the page scrolls to"],
   ["src/tc-shoprep.js", "function exRange(", "Shop expenses: month / year / all, filter, every entry, double-entry mark"],
-  ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20261214a", "tc-regdocs loads the new tc-shoprep.js"],
+  ["src/tc-regdocs.js", "/src/tc-shoprep.js?v=20270102a", "tc-regdocs loads the new tc-shoprep.js"],
   ["src/tc-voice.js", "function sayable(", "Read aloud: signs / emoji not spoken, dates and km said as words"],
   ["src/tc-ltloc.js", "window.tcLtLocCap=", "Take my location: its exact GPS point is handed to the road km"],
   ["src/tc-ltextra.js", "dp.gps=true", "Road km from the last point uses the GPS point (not the village name) after Take my location"],
@@ -952,7 +952,7 @@ const MARKERS = [
   ["src/tc-ltloc.js", "function plusCode(", "Live Trip: Google Plus Code of every saved point (exact spot, works without a place name)"],
   ["src/tc-ltloc.js", "window.tcLtLocCopy=", "Live Trip: Copy the Plus Code for Google Maps / WhatsApp"],
   ["src/tc-daybook.js", "id=\"dbDayBal\"", "Day Book: Today's balance (the day's IN - OUT, + or -)"],
-  ["src/tc-regdocs.js", "/src/tc-daybook.js?v=20261220a", "tc-regdocs loads the new tc-daybook.js"],
+  ["src/tc-regdocs.js", "/src/tc-daybook.js?v=20270102a", "tc-regdocs loads the new tc-daybook.js"],
   ["src/tc-shopui.js", "window.tsPuEdit=", "Purchase form: a typed line can be changed (pencil, Update this line)"],
   ["src/tc-shopui.js", "window.tsPuStart=", "Purchase form can open on a saved bill to add more items (same bill id)"],
   ["src/tc-shopui.js", "window.tsSaPk=", "Sale: Loose / whole pack (pack size + pack price of the item)"],
@@ -968,7 +968,7 @@ const MARKERS = [
   ["src/tc-accbook.js", "function quickTrip(", "A typed Trip payment with no bill is a quick trip (id ab:<entry>) - its expenses can be linked to it"],
   ["src/tc-tripcards.js", "function buildQ(", "Trips tab shows a typed Trip payment (no bill) as a trip card with its expenses and profit"],
   ["src/tc-tripcards.js", "window.tcTrMakeBill=", "Make a bill from a typed trip payment: the payment moves onto the new bill (not counted twice)"],
-  ["src/tc-regdocs.js", "/src/tc-accbook.js?v=20261224a", "tc-regdocs loads the new tc-accbook.js"],
+  ["src/tc-regdocs.js", "/src/tc-accbook.js?v=20270102a", "tc-regdocs loads the new tc-accbook.js"],
   ["src/tc-regdocs.js", "/src/tc-tripcards.js?v=20261224a", "tc-regdocs loads the new tc-tripcards.js"],
   ["src/tc-livetrip.js", "window.openQuickBillForm();   /* the full Quick Bill", "Live Trip Log 'Create Bill' opens the full Quick Bill (Drop trip charges box included)"],
   ["src/tc-dropmin.js", "grid.insertBefore(d,rl.nextSibling)", "Drop trip charges box sits right under the Rate box, Malayalam labels"],
@@ -981,6 +981,11 @@ const MARKERS = [
   ["src/tc-shopday.js", "tsSaReopen(", "Edit sale sheet: Add more items to this sale button"],
   ["src/tc-regdocs.js", "/src/tc-shopui.js?v=20261229a", "tc-regdocs loads the new tc-shopui.js"],
   ["src/tc-regdocs.js", "/src/tc-shopday.js?v=20261229a", "tc-regdocs loads the new tc-shopday.js"],
+  ["src/tc-accbook.js", "window.tcAbYearStrip=", "Trip & Accounts Day Book: year strip + months of a year"],
+  ["src/tc-accbook.js", "window.tcAbOpeningFor=", "Trip & Accounts: previous balance (db.accOpening) - Day Book balance only, not income / profit"],
+  ["src/tc-accbook.js", "\"accVehicles\",\"accEntries\",\"accOpening\"", "Cloud Backup includes the previous balances"],
+  ["src/tc-daybook.js", "op.net+=ob.sum", "Day Book opening balance includes the previous balance"],
+  ["src/tc-shoprep.js", "window.tsRpY=", "Shop Account screen: Year mode"],
 ];
 
 /* ---------- helpers ---------- */
