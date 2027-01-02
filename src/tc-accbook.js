@@ -536,6 +536,85 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
   h+='<p class="muted" style="font-size:11.5px;margin-top:8px">'+E(B("Tap a day to open it in the Day Book.","ഒരു ദിവസത്തിൽ തൊട്ടാൽ അത് Day Book-ൽ തുറക്കും."))+'</p><div class="actions"><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>';
   modal(h);
  };
+ /* 2027-01-02 (owner: day and month could be seen, not the year): a YEAR strip under the month strip (Day Book); tap -> the 12 months of that
+    year with IN / OUT / profit (◀ ▶ for other years); tap a month -> its days (tcAbMonthDays). Same vehicle filter; driver tips not counted. */
+ function vehPass(e){ if(ST.veh==="all") return true; if(ST.veh==="none") return !e.vehId||!vById(e.vehId); return e.vehId===ST.veh; }
+ window.tcAbYearStrip=function(day){
+  var y=String(day||todayIso()).slice(0,4), l=entries().filter(function(e){ return String(e.date).slice(0,4)===y&&vehPass(e); }), t=sums(l);
+  var name=(y===todayIso().slice(0,4))?B("This year","ഈ വർഷം")+" ("+y+")":y;
+  var cell=function(lb,v,c){ return '<div style="flex:1;text-align:center"><div style="font-size:11.5px;color:#4a5a63">'+E(lb)+'</div><div style="font-size:15px;font-weight:800;color:'+c+'">'+mny(v)+'</div></div>'; };
+  return '<div id="abYearStrip" onclick="tcAbYearMonths(\''+y+'\')" style="cursor:pointer;border:1px solid #cfd8de;border-radius:12px;padding:8px 6px;margin-top:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin:0 6px 2px"><span>&#128198; '+E(name)+'</span><span style="color:#2f6f7d">'+E(B("Months ›","മാസം തിരിച്ച് ›"))+'</span></div><div style="display:flex;gap:4px">'+
+   cell(B("Income","വരവ്"),t.inc,"#1c6b2c")+cell(B("Expense","ചെലവ്"),t.out,"#a12d2d")+cell(B("Profit","ലാഭം"),t.net,t.net<0?"#a12d2d":"#1c6b2c")+'</div></div>';
+ };
+ window.tcAbYearMonths=function(y){
+  y=String(y||todayIso().slice(0,4));
+  var l=entries().filter(function(e){ return String(e.date).slice(0,4)===y&&vehPass(e); }), by={}, t=sums(l);
+  l.forEach(function(e){ if(isDrv(e)) return; var m=String(e.date).slice(0,7), d=by[m]||(by[m]={i:0,o:0,n:0}); if(e.type==="in") d.i+=(+e.amount||0); else d.o+=(+e.amount||0); d.n++; });
+  var MN=[B("January","ജനുവരി"),B("February","ഫെബ്രുവരി"),B("March","മാർച്ച്"),B("April","ഏപ്രിൽ"),B("May","മെയ്"),B("June","ജൂൺ"),B("July","ജൂലൈ"),B("August","ഓഗസ്റ്റ്"),B("September","സെപ്റ്റംബർ"),B("October","ഒക്ടോബർ"),B("November","നവംബർ"),B("December","ഡിസംബർ")];
+  var nowY=todayIso().slice(0,4);
+  var h='<div style="display:flex;align-items:center;gap:8px"><button onclick="tcAbYearMonths(\''+(+y-1)+'\')" style="padding:6px 12px">&#9664;</button><h2 style="flex:1;text-align:center;margin:0">&#128198; '+E(y)+'</h2>'+(y<nowY?'<button onclick="tcAbYearMonths(\''+(+y+1)+'\')" style="padding:6px 12px">&#9654;</button>':'<span style="width:44px"></span>')+'</div>'+
+   '<div style="display:flex;gap:4px;margin:8px 0"><div style="flex:1;text-align:center"><div style="font-size:11.5px">'+E(B("Income","വരവ്"))+'</div><b style="font-size:16px;color:#1c6b2c">'+mny(t.inc)+'</b></div><div style="flex:1;text-align:center"><div style="font-size:11.5px">'+E(B("Expense","ചെലവ്"))+'</div><b style="font-size:16px;color:#a12d2d">'+mny(t.out)+'</b></div><div style="flex:1;text-align:center"><div style="font-size:11.5px">'+E(B("Profit","ലാഭം"))+'</div><b style="font-size:16px;color:'+(t.net<0?'#a12d2d':'#1c6b2c')+'">'+mny(t.net)+'</b></div></div>'+
+   (ST.veh!=="all"?'<p class="muted" style="font-size:12px;margin:0 0 6px">'+E(ST.veh==="none"?B("No vehicle chosen","വാഹനം തിരഞ്ഞെടുത്തിട്ടില്ല"):((vById(ST.veh)||{}).no||(vById(ST.veh)||{}).name||""))+'</p>':'')+
+   '<div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;padding:4px;border-bottom:2px solid #cfd8de"><span style="flex:1.3">'+E(B("Month","മാസം"))+'</span><span style="flex:1;text-align:right;color:#1c6b2c">'+E(B("IN","വരവ്"))+'</span><span style="flex:1;text-align:right;color:#a12d2d">'+E(B("OUT","ചെലവ്"))+'</span><span style="flex:1;text-align:right">'+E(B("Profit","ലാഭം"))+'</span></div>';
+  var ms=Object.keys(by).sort().reverse();
+  if(!ms.length) h+='<p class="muted">'+E(B("No entries in this year.","ഈ വർഷം എൻട്രികൾ ഇല്ല."))+'</p>';
+  ms.forEach(function(m){ var x=by[m], net=x.i-x.o;
+   h+='<div onclick="tcAbMonthDays(\''+m+'\')" style="display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 4px;border-bottom:1px solid #e3eef0;cursor:pointer"><span style="flex:1.3">'+E(MN[+m.slice(5,7)-1])+'<br><span class="muted" style="font-size:11px">'+x.n+' '+E(B("entries","എൻട്രി"))+'</span></span><span style="flex:1;text-align:right;color:#1c6b2c">'+mny(x.i)+'</span><span style="flex:1;text-align:right;color:#a12d2d">'+mny(x.o)+'</span><b style="flex:1;text-align:right;color:'+(net<0?'#a12d2d':'#1c6b2c')+'">'+mny(net)+'</b></div>';
+  });
+  h+='<p class="muted" style="font-size:11.5px;margin-top:8px">'+E(B("Tap a month to see its days.","ഒരു മാസത്തിൽ തൊട്ടാൽ അതിലെ ദിവസങ്ങൾ കാണാം."))+'</p><div class="actions"><button onclick="closeModal()">'+E(B("Close","അടയ്ക്കുക"))+'</button></div>';
+  modal(h);
+ };
+ /* 2027-01-02 (owner: years of accounts before the app are in Khata Book - the real balance is a big minus): "Previous balance" (മുൻ ബാലൻസ്)
+    for the Day Book - db.accOpening = [{id, amount (+ had / - short), date (the balance BEFORE this day), vehId ("" = the whole book), note}].
+    It only moves the Day Book's opening / closing balance from that day on; it is NOT income, expense or profit anywhere (other screens never read it).
+    Part of the Cloud Backup like the book. */
+ function openings(){ if(!Array.isArray(db.accOpening)) db.accOpening=[]; return db.accOpening; }
+ function obPass(o){ if(ST.veh==="all") return true; if(ST.veh==="none") return !o.vehId||!vById(o.vehId); return o.vehId===ST.veh; }
+ window.tcAbOpeningFor=function(day){   /* sum of the previous balances that count on this day (their date <= day), for the chosen vehicle filter */
+  var s=0, L=[]; openings().forEach(function(o){ if(o&&!o.deleted&&o.date<=day&&obPass(o)){ s+=(+o.amount||0); L.push(o); } });
+  return {sum:Math.round(s*100)/100,list:L};
+ };
+ window.tcAbOpeningList=function(){ return openings().filter(function(o){ return o&&!o.deleted; }); };
+ window.tcAbOpeningForm=function(id){
+  if(!canWrite()){ say(B("Only the owner can change this.","ഉടമയ്ക്ക് മാത്രമേ മാറ്റാൻ കഴിയൂ.")); return; }
+  var o=id?openings().filter(function(x){ return x.id===id; })[0]:null, neg=o?(+o.amount<0):true, amt=o?Math.abs(+o.amount||0):"";
+  var first=entries().map(function(e){ return e.date; }).filter(Boolean).sort()[0]||todayIso();
+  var vs=(db.accVehicles||[]).filter(function(v){ return !v.deleted; });
+  var h='<h2>'+E(B("Previous balance","മുൻ ബാലൻസ്"))+'</h2>'+
+   '<p class="muted" style="font-size:12.5px;margin:0 0 6px">'+E(B("The balance from before you started this app (e.g. from Khata Book). It is added to the Day Book's opening balance from the date below - it is not income, expense or profit.","ഈ ആപ്പ് തുടങ്ങുന്നതിന് മുമ്പുള്ള ബാലൻസ് (ഉദാ: ഖാത്ത ബുക്കിലേത്). താഴെയുള്ള തീയതി മുതൽ Day Book-ലെ തുടക്ക ബാലൻസിൽ ചേരും - വരവോ ചെലവോ ലാഭമോ ആയി കൂട്ടില്ല."))+'</p>'+
+   '<div id="obSign" style="display:flex;gap:6px;margin:6px 0"><button type="button" data-v="-" onclick="tcAbObSign(\'-\')" style="flex:1'+(neg?';background:#fdeeee;border:2px solid #a12d2d;font-weight:800':'')+'">&#10134; '+E(B("Minus (short / owed)","മൈനസ് (കുറവ് / കടം)"))+'</button><button type="button" data-v="+" onclick="tcAbObSign(\'+\')" style="flex:1'+(!neg?';background:#eaf6ec;border:2px solid #1c6b2c;font-weight:800':'')+'">&#10133; '+E(B("Plus (in hand)","പ്ലസ് (കയ്യിൽ)"))+'</button></div>'+
+   '<input type="hidden" id="obNeg" value="'+(neg?"1":"0")+'">'+
+   '<label>'+E(B("Amount","തുക"))+'<input id="obAmt" type="number" inputmode="decimal" value="'+E(amt)+'"></label>'+
+   '<label>'+E(B("Balance before this date","ഈ തീയതിക്ക് മുമ്പുള്ള ബാലൻസ്"))+'<input id="obDate" type="date" value="'+E(o?o.date:first)+'"></label>'+
+   (vs.length>1?'<label>'+E(B("For","ഏതിന്"))+'<select id="obVeh"><option value="">'+E(B("The whole book","മുഴുവൻ ബുക്കിനും"))+'</option>'+vs.map(function(v){ return '<option value="'+E(v.id)+'"'+(o&&o.vehId===v.id?' selected':'')+'>'+E([v.name,v.no].filter(Boolean).join(" · "))+'</option>'; }).join("")+'</select></label>':'')+
+   '<label>'+E(B("Note (optional)","കുറിപ്പ് (ഓപ്ഷണൽ)"))+'<input id="obNote" maxlength="80" value="'+E(o&&o.note||"")+'" placeholder="'+E(B("e.g. Khata Book balance","ഉദാ: ഖാത്ത ബുക്കിലെ ബാലൻസ്"))+'"></label>'+
+   '<div class="actions"><button class="primary" onclick="tcAbObSave(\''+E(id||"")+'\')">'+E(B("Save","സേവ്"))+'</button>'+(o?'<button onclick="tcAbObDel(\''+E(o.id)+'\')" style="color:#a12d2d">'+E(B("Delete","ഡിലീറ്റ്"))+'</button>':'')+'<button onclick="closeModal()">'+E(B("Cancel","റദ്ദാക്കുക"))+'</button></div>';
+  modal(h);
+ };
+ window.tcAbObSign=function(v){
+  var n=document.getElementById("obNeg"); if(n) n.value=(v==="-")?"1":"0";
+  var bs=document.querySelectorAll("#obSign button");
+  Array.prototype.forEach.call(bs,function(b){ var on=b.getAttribute("data-v")===v; b.style.fontWeight=on?"800":""; b.style.border=on?("2px solid "+(v==="-"?"#a12d2d":"#1c6b2c")):""; b.style.background=on?(v==="-"?"#fdeeee":"#eaf6ec"):""; });
+ };
+ window.tcAbObSave=function(id){
+  var a=parseFloat((document.getElementById("obAmt")||{}).value), d=(document.getElementById("obDate")||{}).value||"";
+  if(!(a>0)){ say(B("Enter the amount","തുക നൽകുക")); return; }
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){ say(B("Choose the date","തീയതി തിരഞ്ഞെടുക്കുക")); return; }
+  var neg=(document.getElementById("obNeg")||{}).value==="1", ve=document.getElementById("obVeh"), note=((document.getElementById("obNote")||{}).value||"").replace(/\s+/g," ").trim().slice(0,80);
+  var L=openings(), o=id?L.filter(function(x){ return x.id===id; })[0]:null;
+  if(!o){ o={id:(typeof uid==="function"?uid():("ob"+Date.now())),created:new Date().toISOString()}; L.push(o); }
+  o.amount=Math.round((neg?-a:a)*100)/100; o.date=d; o.vehId=ve?ve.value:""; o.note=note; o.updated=new Date().toISOString();
+  try{ save(); }catch(e){}
+  try{ closeModal(); }catch(e){}
+  say(B("Previous balance saved","മുൻ ബാലൻസ് സേവ് ചെയ്തു")); renderBook();
+ };
+ window.tcAbObDel=function(id){
+  if(!confirm(B("Delete this previous balance?","ഈ മുൻ ബാലൻസ് ഡിലീറ്റ് ചെയ്യട്ടേ?"))) return;
+  var o=openings().filter(function(x){ return x.id===id; })[0]; if(o){ o.deleted=true; o.updated=new Date().toISOString(); }
+  try{ save(); }catch(e){}
+  try{ closeModal(); }catch(e){}
+  renderBook();
+ };
  window.tcAbOpenDay=function(d){ try{ closeModal(); }catch(e){} ST.tab="day"; if(typeof window.tcDbSet==="function") window.tcDbSet(d); else renderBook(); };
  window.tcAbDrill=function(kind){
   var list=filtered().filter(function(e){ return !isDrv(e); });
@@ -1126,7 +1205,7 @@ window.tcAbRefresh=function(){ try{ if($("abPeriod")) renderBook(); }catch(e){} 
 
  /* ---------- Premium cloud backup includes the book ---------- */
  try{
-  ["accVehicles","accEntries"].forEach(function(k){
+  ["accVehicles","accEntries","accOpening"].forEach(function(k){
    if(typeof TC_BK_LISTS!=="undefined"&&TC_BK_LISTS.indexOf(k)<0) TC_BK_LISTS.push(k);
   });
  }catch(e){}
