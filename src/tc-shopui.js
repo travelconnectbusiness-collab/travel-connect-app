@@ -591,6 +591,7 @@
   if(fresh||!PW.sa) payInit("sa",{cuId:"saCu"});
   s.sel=null;
   $("tsBody").innerHTML=stkBox()+
+   (s.re?'<div class="tsC" style="border:2px solid #8a4b00;padding:8px 12px"><b>➕ '+E(T("സേവ് ചെയ്ത വിൽപ്പനയിൽ സാധനങ്ങൾ ചേർക്കുന്നു","Adding items to a saved sale"))+'</b><div class="tsM">'+E([s.cn,dmy(s.date||H.today())].filter(Boolean).join(" · "))+' · '+E(T("താഴെ പഴയ സാധനങ്ങളും ഉണ്ട്. പുതിയവ ചേർത്ത് സേവ് ചെയ്താൽ ഒറ്റ ബില്ലായി മാറും.","The saved items are below. Add the new ones and Save - it stays one bill."))+'</div><span class="tsChip" onclick="tsSaReCancel()">✖ '+E(T("വേണ്ട, പഴയപോലെ വെക്കുക","Leave it as it was"))+'</span></div>':'')+
    '<div class="tsC">'+picker("sa",{pick:saSelect,recent:function(){ return SH.topSellers(8); },ph:EX(["സാധനം / മീൻ തിരയുക...","Search item / fish..."],["സ്പെയർ പാർട്ട് / സാധനം തിരയുക...","Search spare part / item..."],["സാധനം തിരയുക...","Search item..."])})+
    '<div id="saSel"></div></div><div class="tsC" id="saCart"></div><div id="saDay"></div>';
   saCart(); saDay();
@@ -722,12 +723,34 @@
  window.tsSaNo=function(v){ U.sale.no=(v||"").replace(/\s+/g," ").trim().slice(0,80); };
  window.tsSaPm=function(m){ var d=$("saD"); if(d) U.sale.date=d.value; var n=$("saNo"); if(n) tsSaNo(n.value); U.sale.pm=m; tsPwPm("sa",m); };
  window.tsSaSb=function(v){ U.sale.sb=v; LS.set("tc_shop_seller",v); mchipSet("saSb",v); };
+ /* 2026-12-29 (owner: after Save he often finds the same customer took more items - the only way was to cancel the sale and type it all again):
+    "Add more items" on a saved sale (Day book edit sheet, tc-shopday.js) reopens it HERE with its items in the cart, its payment, seller, date,
+    customer and note; add the new items and Save - the new records are written FIRST under the same bill key (x.g), then the old ones are
+    cancelled (append + cancel, nothing is lost); bill number / "Bill / print again" stay on the same bill. */
+ window.tsSaReopen=function(k){
+  var key=decodeURIComponent(k||""), recs=SH.calc().live.filter(function(r){ return r.k==="s"&&(r.x.g||r.id)===key; });
+  if(!recs.length) return;
+  if(recs.some(function(r){ return r.x.dk; })){ say(T("ഇത് ഇൻവോയ്സിൽ നിന്ന് വന്നതാണ് - ആ ഇൻവോയ്സിൽ മാറ്റം വരുത്തുക","This came from an invoice - change it there")); return; }
+  var x0=recs[0].x, tot=0;
+  var cart=recs.map(function(r){ var x=r.x, p=SH.prod(x.p), ln={p:x.p,n:p?p.n:"?",q:+x.q||0,pr:+x.pr||0}; if(x.rp) ln.rp=x.rp; if(x.pkq){ ln.pkq=x.pkq; ln.pkn=x.pkn; ln.pkr=x.pkr; } tot+=ln.q*ln.pr; return ln; });
+  var s={cart:cart,pm:x0.pm||"C",sel:null,re:key,reIds:recs.map(function(r){ return r.id; }),date:recs[0].d};
+  if(x0.cn) s.cn=x0.cn; if(x0.cm) s.cm=x0.cm; if(x0.no) s.no=x0.no; if(x0.cu) s.cu=x0.cu;
+  if(x0.sb) s.sb=x0.sb; else if(x0.sid){ s.sb=""; s.keepSid={sid:x0.sid,sn:x0.sn||""}; }
+  var sp0={}; if(x0.sp) Object.keys(x0.sp).forEach(function(m){ sp0[m]=String(x0.sp[m]); });
+  U.sale=s; payInit("sa",{pm:s.pm,split:!!x0.sp,sp:sp0,cu:x0.cu||"",cuId:"saCu",tot:tot});
+  closeSheet(); go("sale");
+ };
+ window.tsSaReCancel=function(){ U.sale={cart:[],pm:"C",sel:null}; payInit("sa",{cuId:"saCu"}); render(); };
  window.tsSaSave=function(wb){
   var s=U.sale; if(!s.cart.length) return;
+  if(s.re){   /* the saved sale must still be there unchanged (another phone may have changed it meanwhile) */
+   var liveIds={}; SH.calc().live.forEach(function(r){ if(r.k==="s") liveIds[r.id]=1; });
+   if(!(s.reIds||[]).every(function(id){ return liveIds[id]; })){ say(T("ആ വിൽപ്പന ഇതിനിടെ മാറിയിട്ടുണ്ട് - ലിസ്റ്റിൽ നിന്ന് വീണ്ടും തുറക്കുക","That sale was changed meanwhile - open it again from the list")); return; }
+  }
   var nn=$("saNo"); if(nn) tsSaNo(nn.value);
   var cn0=$("saCn"); if(cn0) U.sale.cn=cleanName(cn0.value); var cm0=$("saCm"); if(cm0) U.sale.cm=cleanMob(cm0.value);
   { var cin=$("saCu"); if(cin&&!cin.value.trim()&&s.cn) cin.value=s.cn; }
-  var d=dateVal("saD"), g=H.uid(), tot=0, all=s.cart.reduce(function(a,l){ return a+l.q*l.pr; },0);
+  var d=dateVal("saD"), g=s.re||H.uid(), tot=0, all=s.cart.reduce(function(a,l){ return a+l.q*l.pr; },0);
   var pr0=payRes("sa",all); if(!pr0.ok){ say(pr0.msg); return; }
   s.pm=pr0.pm; s.cu=pr0.cu;
   var sb=s.sb!==undefined?s.sb:sellerDef();
@@ -742,12 +765,14 @@
    if(s.cu) rec.cu=s.cu;
    if(sb){ rec.sb=sb; rec.sn=sellerName({sb:sb}); }
    else if(SH.isStaff()){ var si=SH.staffInfo(); rec.sid=si.sid; rec.sn=si.name; }   /* the server stamps the same; this shows it at once on the staff phone */
+   else if(s.keepSid){ rec.sid=s.keepSid.sid; if(s.keepSid.sn) rec.sn=s.keepSid.sn; }   /* a reopened sale a staff member made stays his */
    if(p&&p.g>0&&SH.cfg("gst","0")==="1") rec.gr=p.g;
    if(p&&p.comp) rec.rc=p.rc.map(function(c){ return {i:c.i,q:+c.q||0}; });
    SH.add("s",rec,d); tot+=l.q*l.pr; if(p&&!(p.pr>0)&&!l.pkq) SH.saveProduct({i:p.id,pr:l.rp||l.pr});
   });
+  if(s.re) (s.reIds||[]).forEach(function(id){ SH.cancel(id); });   /* the new copy is written; now the old lines go (kept as cancelled) */
   U.sale={cart:[],pm:"C",sel:null}; payInit("sa",{cuId:"saCu"});
-  say(T("സേവ് ചെയ്തു · ","Saved · ")+money(tot)+(s.cu?" · "+s.cu:"")+(d!==H.today()?" · "+dmy(d):""));
+  say((s.re?T("ബില്ല് പുതുക്കി · ","Sale updated · "):T("സേവ് ചെയ്തു · ","Saved · "))+money(tot)+(s.cu?" · "+s.cu:"")+(d!==H.today()?" · "+dmy(d):""));
   render();
   if(wb===1&&typeof window.tsBillSheet==="function") setTimeout(function(){ window.tsBillSheet(g); },80);   /* "Save and give bill" (tc-salebill.js) */
  };
